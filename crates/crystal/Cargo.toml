@@ -1,0 +1,44 @@
+[package]
+name = "crystal"
+version.workspace = true
+description = "Empowering everyone to host fast and efficient Minecraft servers."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[package.metadata.tauri-winres]
+# FileDescription is handled as the Program name by Windows!
+FileDescription = "Crystal"
+OriginalFilename = "crystal.exe"
+LegalCopyright = "Copyright © 2026 Aleksander Medvedev"
+
+[dependencies]
+crystal-core.workspace = true
+crystal-wasm-host.workspace = true
+crystal-config.workspace = true
+crystal-data = { workspace = true, features = ["default"] }
+crystal-gametest.workspace = true
+crystal-util.workspace = true
+crystal-world.workspace = true
+
+rayon.workspace = true
+clap.workspace = true
+zip.workspace = true
+rustls.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal"] }
+tracing.workspace = true
+console-subscriber = { workspace = true, optional = true }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+libc.workspace = true
+
+[features]
+console-subscriber = ["dep:console-subscriber"]
+# Load plugins built against the v0.2 API. Off until the v0.2 ABI is finished.
+plugin-v0_2 = ["crystal-wasm-host/v0_2"]
+
+[lints]
+workspace = true

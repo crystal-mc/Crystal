@@ -1,0 +1,21 @@
+[package]
+name = "crystal-command"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+crystal-util.workspace = true
+crystal-protocol = { workspace = true, features = ["default"] }
+crystal-data = { workspace = true, features = ["default"] }
+crystal-nbt.workspace = true
+crystal-codecs.workspace = true
+
+uuid.workspace = true
+rustc-hash.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

@@ -1,35 +1,35 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/pumpkin",
-    "crates/pumpkin-core",
-    "crates/pumpkin-api-macros",
-    "crates/pumpkin-auth",
-    "crates/pumpkin-codecs",
-    "crates/pumpkin-command",
-    "crates/pumpkin-config",
-    "crates/pumpkin-data",
-    "crates/pumpkin-scheduler",
-    "crates/pumpkin-gametest",
-    "crates/pumpkin-inventory",
-    "crates/pumpkin-macros",
-    "crates/pumpkin-nbt",
-    "crates/pumpkin-native-wit",
-    "crates/pumpkin-native-wit-macro",
-    "crates/pumpkin-plugin-api",
-    "crates/pumpkin-plugin-api-v0_2",
-    "crates/pumpkin-plugin-runtime",
-    "crates/pumpkin-plugin-utils",
-    "crates/pumpkin-protocol",
-    "crates/pumpkin-util",
-    "crates/pumpkin-wasm-host",
-    "crates/pumpkin-wasm-host-common",
-    "crates/pumpkin-wasm-host-v0_1",
-    "crates/pumpkin-wasm-host-v0_2",
-    "crates/pumpkin-world",
-    "tools/pumpkin-codegen",
-    "tools/pumpkin-fuzzer",
-    "tools/pumpkin-headless-client-bot",
+    "crates/crystal",
+    "crates/crystal-core",
+    "crates/crystal-api-macros",
+    "crates/crystal-auth",
+    "crates/crystal-codecs",
+    "crates/crystal-command",
+    "crates/crystal-config",
+    "crates/crystal-data",
+    "crates/crystal-scheduler",
+    "crates/crystal-gametest",
+    "crates/crystal-inventory",
+    "crates/crystal-macros",
+    "crates/crystal-nbt",
+    "crates/crystal-native-wit",
+    "crates/crystal-native-wit-macro",
+    "crates/crystal-plugin-api",
+    "crates/crystal-plugin-api-v0_2",
+    "crates/crystal-plugin-runtime",
+    "crates/crystal-plugin-utils",
+    "crates/crystal-protocol",
+    "crates/crystal-util",
+    "crates/crystal-wasm-host",
+    "crates/crystal-wasm-host-common",
+    "crates/crystal-wasm-host-v0_1",
+    "crates/crystal-wasm-host-v0_2",
+    "crates/crystal-world",
+    "tools/crystal-codegen",
+    "tools/crystal-fuzzer",
+    "tools/crystal-headless-client-bot",
 ]
 
 # [workspace.lints.rust]
@@ -134,28 +134,28 @@ codegen-units = 1
 
 # The big library crates are mostly LLVM work before LTO. Fat LTO re-optimizes everything at the
 # final link, so splitting their own codegen here only speeds up the build.
-[profile.release.package.pumpkin-data]
+[profile.release.package.crystal-data]
 codegen-units = 16
 
-[profile.release.package.pumpkin-core]
+[profile.release.package.crystal-core]
 codegen-units = 16
 
-[profile.release.package.pumpkin-world]
+[profile.release.package.crystal-world]
 codegen-units = 16
 
-[profile.release.package.pumpkin-protocol]
+[profile.release.package.crystal-protocol]
 codegen-units = 16
 
-[profile.release.package.pumpkin-wasm-host]
+[profile.release.package.crystal-wasm-host]
 codegen-units = 16
 
-[profile.release.package.pumpkin-wasm-host-common]
+[profile.release.package.crystal-wasm-host-common]
 codegen-units = 16
 
-[profile.release.package.pumpkin-wasm-host-v0_1]
+[profile.release.package.crystal-wasm-host-v0_1]
 codegen-units = 16
 
-[profile.release.package.pumpkin-wasm-host-v0_2]
+[profile.release.package.crystal-wasm-host-v0_2]
 codegen-units = 16
 
 [profile.bench]
@@ -213,27 +213,27 @@ num-traits = { version = "0.2", default-features = false, features = ["std"] }
 p384 = { version = "0.14.0", default-features = false, features = ["std", "arithmetic", "pkcs8"] }
 phf = { version = "0.14.0", default-features = false, features = ["std"] }
 proc-macro2 = { version = "1.0", default-features = false, features = ["proc-macro"] }
-pumpkin-auth = { path = "crates/pumpkin-auth", default-features = false }
-pumpkin-codecs = { path = "crates/pumpkin-codecs", default-features = false }
-pumpkin-command = { path = "crates/pumpkin-command", default-features = false }
-pumpkin-config = { path = "crates/pumpkin-config", default-features = false }
-pumpkin-core = { path = "crates/pumpkin-core", default-features = false }
-pumpkin-data = { path = "crates/pumpkin-data", default-features = false }
-pumpkin-gametest = { path = "crates/pumpkin-gametest", default-features = false }
-pumpkin-inventory = { path = "crates/pumpkin-inventory", default-features = false }
-pumpkin-macros = { path = "crates/pumpkin-macros", default-features = false }
-pumpkin-nbt = { path = "crates/pumpkin-nbt", default-features = false }
-pumpkin-native-wit = { path = "crates/pumpkin-native-wit", default-features = false }
-pumpkin-native-wit-macro = { path = "crates/pumpkin-native-wit-macro", default-features = false }
-pumpkin-plugin-api = { path = "crates/pumpkin-plugin-api", default-features = false }
-pumpkin-plugin-runtime = { path = "crates/pumpkin-plugin-runtime", default-features = false }
-pumpkin-protocol = { path = "crates/pumpkin-protocol", default-features = false }
-pumpkin-util = { path = "crates/pumpkin-util", default-features = false }
-pumpkin-wasm-host = { path = "crates/pumpkin-wasm-host", default-features = false }
-pumpkin-wasm-host-common = { path = "crates/pumpkin-wasm-host-common", default-features = false }
-pumpkin-wasm-host-v0_1 = { path = "crates/pumpkin-wasm-host-v0_1", default-features = false }
-pumpkin-wasm-host-v0_2 = { path = "crates/pumpkin-wasm-host-v0_2", default-features = false }
-pumpkin-world = { path = "crates/pumpkin-world", default-features = false }
+crystal-auth = { path = "crates/crystal-auth", default-features = false }
+crystal-codecs = { path = "crates/crystal-codecs", default-features = false }
+crystal-command = { path = "crates/crystal-command", default-features = false }
+crystal-config = { path = "crates/crystal-config", default-features = false }
+crystal-core = { path = "crates/crystal-core", default-features = false }
+crystal-data = { path = "crates/crystal-data", default-features = false }
+crystal-gametest = { path = "crates/crystal-gametest", default-features = false }
+crystal-inventory = { path = "crates/crystal-inventory", default-features = false }
+crystal-macros = { path = "crates/crystal-macros", default-features = false }
+crystal-nbt = { path = "crates/crystal-nbt", default-features = false }
+crystal-native-wit = { path = "crates/crystal-native-wit", default-features = false }
+crystal-native-wit-macro = { path = "crates/crystal-native-wit-macro", default-features = false }
+crystal-plugin-api = { path = "crates/crystal-plugin-api", default-features = false }
+crystal-plugin-runtime = { path = "crates/crystal-plugin-runtime", default-features = false }
+crystal-protocol = { path = "crates/crystal-protocol", default-features = false }
+crystal-util = { path = "crates/crystal-util", default-features = false }
+crystal-wasm-host = { path = "crates/crystal-wasm-host", default-features = false }
+crystal-wasm-host-common = { path = "crates/crystal-wasm-host-common", default-features = false }
+crystal-wasm-host-v0_1 = { path = "crates/crystal-wasm-host-v0_1", default-features = false }
+crystal-wasm-host-v0_2 = { path = "crates/crystal-wasm-host-v0_2", default-features = false }
+crystal-world = { path = "crates/crystal-world", default-features = false }
 quote = { version = "1.0", default-features = false, features = ["proc-macro"] }
 rand = { version = "0.10.3", default-features = false, features = ["std", "std_rng", "thread_rng"] }
 rsa = { version = "0.10", default-features = false, features = ["std", "encoding", "pkcs1v15"] }

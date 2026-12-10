@@ -1,0 +1,34 @@
+[package]
+name = "crystal-wasm-host-v0_1"
+version.workspace = true
+description = "Crystal WebAssembly plugin host for API v0.1."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+crystal-core.workspace = true
+crystal-wasm-host-common.workspace = true
+crystal-config.workspace = true
+crystal-data = { workspace = true, features = ["default"] }
+crystal-inventory.workspace = true
+crystal-macros.workspace = true
+crystal-nbt.workspace = true
+crystal-protocol = { workspace = true, features = ["default"] }
+crystal-util.workspace = true
+crystal-world.workspace = true
+bytes.workspace = true
+rand.workspace = true
+serde_json.workspace = true
+sysinfo.workspace = true
+time = { workspace = true, features = ["parsing", "macros", "local-offset"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
+tracing.workspace = true
+uuid.workspace = true
+wasmtime = { workspace = true }
+
+[lints]
+workspace = true

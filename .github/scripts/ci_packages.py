@@ -73,20 +73,20 @@ RUST_CI_IGNORED_FILES = {
     "assets/bedrock/README.md",
     "default.nix",
     "docker-compose.yml",
-    "egg-pumpkin.json",
+    "egg-crystal.json",
     "flake.lock",
     "flake.nix",
     "shell.nix",
     "typos.toml",
 }
 
-WIT_ROOT = Path("crates/pumpkin-plugin-wit")
+WIT_ROOT = Path("crates/crystal-plugin-wit")
 # Crates that generate Rust bindings from the WIT files; their dependents follow from the closure.
 WIT_CONSUMER_PACKAGES = {
-    "pumpkin-plugin-api",
-    "pumpkin-plugin-api-v0_2",
-    "pumpkin-wasm-host-v0_1",
-    "pumpkin-wasm-host-v0_2",
+    "crystal-plugin-api",
+    "crystal-plugin-api-v0_2",
+    "crystal-wasm-host-v0_1",
+    "crystal-wasm-host-v0_2",
 }
 
 

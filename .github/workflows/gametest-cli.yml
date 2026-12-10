@@ -33,9 +33,9 @@ jobs:
         with:
           shared-key: debug-${{ runner.os }}-${{ runner.arch }}
       - name: Build GameTest server
-        run: cargo build --locked -p pumpkin
+        run: cargo build --locked -p crystal
       - name: Run GameTests
-        run: target/debug/pumpkin --tests --universe gametestserver --report --packs assets/tests/worldgen-datapacks
+        run: target/debug/crystal --tests --universe gametestserver --report --packs assets/tests/worldgen-datapacks
       - uses: actions/setup-node@v7
         if: always()
         with:

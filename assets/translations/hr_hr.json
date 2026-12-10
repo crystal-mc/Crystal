@@ -1,12 +1,12 @@
 {
-    "commands.pumpkin.version": "Pumpkin %s\n",
-    "commands.pumpkin.description": "Omogućuje svima pokretanje brzih \ni učinkovitih Minecraft servera.\n",
-    "commands.pumpkin.minecraft_version": "(Minecraft %s, Protokol %s)\n",
-    "commands.pumpkin.github": "[GitHub Repozitorij]",
-    "commands.pumpkin.website": "[Web-stranica]",
-    "commands.pumpkin.version.hover": "Klikni za kopiranje verzije",
-    "commands.pumpkin.description.hover": "Klikni za kopiranje opisa",
-    "commands.pumpkin.minecraft_version.hover": "Klikni za kopiranje Minecraft verzije",
-    "commands.pumpkin.github.hover": "Klikni za otvaranje repozitorija.",
-    "commands.pumpkin.website.hover": "Klikni za otvaranje stranice."
+    "commands.crystal.version": "Crystal %s\n",
+    "commands.crystal.description": "Omogućuje svima pokretanje brzih \ni učinkovitih Minecraft servera.\n",
+    "commands.crystal.minecraft_version": "(Minecraft %s, Protokol %s)\n",
+    "commands.crystal.github": "[GitHub Repozitorij]",
+    "commands.crystal.website": "[Web-stranica]",
+    "commands.crystal.version.hover": "Klikni za kopiranje verzije",
+    "commands.crystal.description.hover": "Klikni za kopiranje opisa",
+    "commands.crystal.minecraft_version.hover": "Klikni za kopiranje Minecraft verzije",
+    "commands.crystal.github.hover": "Klikni za otvaranje repozitorija.",
+    "commands.crystal.website.hover": "Klikni za otvaranje stranice."
 }

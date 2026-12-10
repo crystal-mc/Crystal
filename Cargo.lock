@@ -1114,6 +1114,550 @@ dependencies = [
 ]
 
 [[package]]
+name = "crystal"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "clap",
+ "console-subscriber",
+ "crystal-config",
+ "crystal-core",
+ "crystal-data",
+ "crystal-gametest",
+ "crystal-util",
+ "crystal-wasm-host",
+ "crystal-world",
+ "libc",
+ "rayon",
+ "rustls",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "zip",
+]
+
+[[package]]
+name = "crystal-api-macros"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "proc-macro-error2",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "crystal-auth"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "base64 0.23.1",
+ "crypto-bigint",
+ "ecdsa",
+ "md5",
+ "p384",
+ "reqwest",
+ "rsa",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
+ "uuid",
+ "webpki-root-certs",
+]
+
+[[package]]
+name = "crystal-codecs"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "crystal-codegen"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "base64 0.23.1",
+ "crystal-nbt",
+ "crystal-util",
+ "flate2",
+ "heck",
+ "indexmap",
+ "md5",
+ "proc-macro2",
+ "quote",
+ "rayon",
+ "semver",
+ "serde",
+ "serde_json",
+ "serde_repr",
+ "syn 3.0.10",
+ "uuid",
+ "wit-encoder",
+]
+
+[[package]]
+name = "crystal-command"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "crystal-codecs",
+ "crystal-data",
+ "crystal-nbt",
+ "crystal-protocol",
+ "crystal-util",
+ "rustc-hash",
+ "serde_json",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "crystal-config"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "crystal-util",
+ "rand 0.10.3",
+ "serde",
+ "tempfile",
+ "toml",
+ "toml-spanner",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "crystal-core"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "aes 0.9.4",
+ "arc-swap",
+ "async-trait",
+ "axum",
+ "base64 0.23.1",
+ "bitflags 2.13.2",
+ "bytes",
+ "colored",
+ "crossbeam",
+ "crystal-auth",
+ "crystal-command",
+ "crystal-config",
+ "crystal-data",
+ "crystal-gametest",
+ "crystal-inventory",
+ "crystal-macros",
+ "crystal-nbt",
+ "crystal-protocol",
+ "crystal-util",
+ "crystal-world",
+ "dashmap",
+ "ed25519-dalek",
+ "flate2",
+ "futures",
+ "hex",
+ "hmac 0.13.0",
+ "indexmap",
+ "libc",
+ "libloading",
+ "md5",
+ "notify",
+ "png",
+ "rand 0.10.3",
+ "rayon",
+ "reqwest",
+ "rsa",
+ "rustc-hash",
+ "rustls",
+ "rustyline",
+ "serde",
+ "serde_json",
+ "serde_repr",
+ "sha1 0.11.0",
+ "sha2 0.11.1",
+ "subtle",
+ "sysinfo",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+ "webrtc",
+ "xxhash-rust",
+]
+
+[[package]]
+name = "crystal-data"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "crc32c",
+ "criterion",
+ "crystal-nbt",
+ "crystal-util",
+ "flate2",
+ "phf",
+ "rand 0.10.3",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tracing",
+ "zip",
+]
+
+[[package]]
+name = "crystal-fuzzer"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "clap",
+ "colored",
+ "rand 0.10.3",
+ "tokio",
+]
+
+[[package]]
+name = "crystal-gametest"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "async-trait",
+ "crystal-data",
+ "crystal-macros",
+ "crystal-nbt",
+ "crystal-util",
+ "crystal-world",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "crystal-headless-client-bot"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "bytes",
+ "crystal-config",
+ "crystal-core",
+ "crystal-data",
+ "crystal-protocol",
+ "crystal-util",
+ "rayon",
+ "rustls",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "uuid",
+]
+
+[[package]]
+name = "crystal-inventory"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "crystal-data",
+ "crystal-nbt",
+ "crystal-protocol",
+ "crystal-util",
+ "rand 0.10.3",
+ "rustc-hash",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "crystal-macros"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "heck",
+ "proc-macro-error2",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "crystal-native-wit"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "crystal-native-wit-macro",
+ "libloading",
+ "object",
+ "tokio",
+ "tracing",
+ "wasmtime",
+ "wit-component 0.264.0",
+ "wit-parser 0.264.0",
+]
+
+[[package]]
+name = "crystal-native-wit-macro"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "anyhow",
+ "heck",
+ "indexmap",
+ "proc-macro2",
+ "syn 3.0.10",
+ "wit-bindgen-core",
+ "wit-component 0.264.0",
+ "wit-parser 0.264.0",
+]
+
+[[package]]
+name = "crystal-nbt"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "bytes",
+ "criterion",
+ "crystal-codecs",
+ "flate2",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "crystal-plugin-api"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "postcard",
+ "serde_json",
+ "tracing",
+ "tracing-serde-structured",
+ "wit-bindgen 0.64.0",
+]
+
+[[package]]
+name = "crystal-plugin-api-v0_2"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "postcard",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "tracing-serde-structured",
+ "wasmtime",
+ "wit-bindgen 0.64.0",
+]
+
+[[package]]
+name = "crystal-plugin-runtime"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "futures",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "wasm-encoder 0.264.0",
+ "wasmtime",
+]
+
+[[package]]
+name = "crystal-plugin-utils"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "crystal-plugin-api",
+ "ed25519-dalek",
+ "hex",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "webpki-root-certs",
+]
+
+[[package]]
+name = "crystal-protocol"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "aes 0.9.4",
+ "base64 0.23.1",
+ "bitflags 2.13.2",
+ "bytes",
+ "cfb8",
+ "crystal-data",
+ "crystal-macros",
+ "crystal-nbt",
+ "crystal-util",
+ "flate2",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "crystal-scheduler"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "futures",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "crystal-util"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "bytes",
+ "colored",
+ "criterion",
+ "crystal-codecs",
+ "crystal-nbt",
+ "dashmap",
+ "md5",
+ "num-traits",
+ "proc-macro2",
+ "quote",
+ "serde",
+ "serde_json",
+ "syn 3.0.10",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
+name = "crystal-wasm-host"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "crystal-core",
+ "crystal-native-wit",
+ "crystal-plugin-runtime",
+ "crystal-wasm-host-common",
+ "crystal-wasm-host-v0_1",
+ "crystal-wasm-host-v0_2",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "wasm-encoder 0.264.0",
+ "wasmtime",
+ "wasmtime-wasi",
+ "wasmtime-wasi-http",
+]
+
+[[package]]
+name = "crystal-wasm-host-common"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "crystal-auth",
+ "crystal-core",
+ "crystal-data",
+ "crystal-inventory",
+ "crystal-plugin-runtime",
+ "crystal-util",
+ "crystal-world",
+ "ed25519-dalek",
+ "hex",
+ "hyper",
+ "postcard",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "tracing-serde-structured",
+ "wasm-encoder 0.264.0",
+ "wasmparser 0.264.0",
+ "wasmtime",
+ "wasmtime-wasi",
+ "wasmtime-wasi-http",
+]
+
+[[package]]
+name = "crystal-wasm-host-v0_1"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "bytes",
+ "crystal-config",
+ "crystal-core",
+ "crystal-data",
+ "crystal-inventory",
+ "crystal-macros",
+ "crystal-nbt",
+ "crystal-protocol",
+ "crystal-util",
+ "crystal-wasm-host-common",
+ "crystal-world",
+ "rand 0.10.3",
+ "serde_json",
+ "sysinfo",
+ "time",
+ "tokio",
+ "tracing",
+ "uuid",
+ "wasmtime",
+]
+
+[[package]]
+name = "crystal-wasm-host-v0_2"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "bytes",
+ "crystal-config",
+ "crystal-core",
+ "crystal-data",
+ "crystal-inventory",
+ "crystal-macros",
+ "crystal-native-wit",
+ "crystal-nbt",
+ "crystal-protocol",
+ "crystal-util",
+ "crystal-wasm-host-common",
+ "crystal-world",
+ "rand 0.10.3",
+ "serde_json",
+ "sysinfo",
+ "time",
+ "tokio",
+ "tracing",
+ "uuid",
+ "wasmtime",
+]
+
+[[package]]
+name = "crystal-world"
+version = "0.2.2+26.3-26.70"
+dependencies = [
+ "arc-swap",
+ "bitflags 2.13.2",
+ "bytes",
+ "criterion",
+ "crossbeam",
+ "crystal-config",
+ "crystal-data",
+ "crystal-nbt",
+ "crystal-util",
+ "dashmap",
+ "flate2",
+ "futures",
+ "lz4-java-wrc",
+ "md5",
+ "rand 0.10.3",
+ "rayon",
+ "rustc-hash",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "slotmap",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+ "xxhash-rust",
+ "zrip",
+]
+
+[[package]]
 name = "ctr"
 version = "0.9.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2994,550 +3538,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
-]
-
-[[package]]
-name = "pumpkin"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "clap",
- "console-subscriber",
- "libc",
- "pumpkin-config",
- "pumpkin-core",
- "pumpkin-data",
- "pumpkin-gametest",
- "pumpkin-util",
- "pumpkin-wasm-host",
- "pumpkin-world",
- "rayon",
- "rustls",
- "tempfile",
- "tokio",
- "tracing",
- "zip",
-]
-
-[[package]]
-name = "pumpkin-api-macros"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "proc-macro-error2",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
-name = "pumpkin-auth"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "base64 0.23.1",
- "crypto-bigint",
- "ecdsa",
- "md5",
- "p384",
- "reqwest",
- "rsa",
- "rustls",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "thiserror 2.0.21",
- "uuid",
- "webpki-root-certs",
-]
-
-[[package]]
-name = "pumpkin-codecs"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "serde_json",
- "tracing",
-]
-
-[[package]]
-name = "pumpkin-codegen"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "base64 0.23.1",
- "flate2",
- "heck",
- "indexmap",
- "md5",
- "proc-macro2",
- "pumpkin-nbt",
- "pumpkin-util",
- "quote",
- "rayon",
- "semver",
- "serde",
- "serde_json",
- "serde_repr",
- "syn 3.0.10",
- "uuid",
- "wit-encoder",
-]
-
-[[package]]
-name = "pumpkin-command"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "pumpkin-codecs",
- "pumpkin-data",
- "pumpkin-nbt",
- "pumpkin-protocol",
- "pumpkin-util",
- "rustc-hash",
- "serde_json",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "pumpkin-config"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "pumpkin-util",
- "rand 0.10.3",
- "serde",
- "tempfile",
- "toml",
- "toml-spanner",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "pumpkin-core"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "aes 0.9.4",
- "arc-swap",
- "async-trait",
- "axum",
- "base64 0.23.1",
- "bitflags 2.13.2",
- "bytes",
- "colored",
- "crossbeam",
- "dashmap",
- "ed25519-dalek",
- "flate2",
- "futures",
- "hex",
- "hmac 0.13.0",
- "indexmap",
- "libc",
- "libloading",
- "md5",
- "notify",
- "png",
- "pumpkin-auth",
- "pumpkin-command",
- "pumpkin-config",
- "pumpkin-data",
- "pumpkin-gametest",
- "pumpkin-inventory",
- "pumpkin-macros",
- "pumpkin-nbt",
- "pumpkin-protocol",
- "pumpkin-util",
- "pumpkin-world",
- "rand 0.10.3",
- "rayon",
- "reqwest",
- "rsa",
- "rustc-hash",
- "rustls",
- "rustyline",
- "serde",
- "serde_json",
- "serde_repr",
- "sha1 0.11.0",
- "sha2 0.11.1",
- "subtle",
- "sysinfo",
- "tempfile",
- "thiserror 2.0.21",
- "time",
- "tokio",
- "tokio-util",
- "tracing",
- "tracing-subscriber",
- "uuid",
- "webrtc",
- "xxhash-rust",
-]
-
-[[package]]
-name = "pumpkin-data"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "crc32c",
- "criterion",
- "flate2",
- "phf",
- "pumpkin-nbt",
- "pumpkin-util",
- "rand 0.10.3",
- "reqwest",
- "rustls",
- "serde",
- "serde_json",
- "tracing",
- "zip",
-]
-
-[[package]]
-name = "pumpkin-fuzzer"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "clap",
- "colored",
- "rand 0.10.3",
- "tokio",
-]
-
-[[package]]
-name = "pumpkin-gametest"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "async-trait",
- "pumpkin-data",
- "pumpkin-macros",
- "pumpkin-nbt",
- "pumpkin-util",
- "pumpkin-world",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "pumpkin-headless-client-bot"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "bytes",
- "pumpkin-config",
- "pumpkin-core",
- "pumpkin-data",
- "pumpkin-protocol",
- "pumpkin-util",
- "rayon",
- "rustls",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
- "uuid",
-]
-
-[[package]]
-name = "pumpkin-inventory"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "pumpkin-data",
- "pumpkin-nbt",
- "pumpkin-protocol",
- "pumpkin-util",
- "rand 0.10.3",
- "rustc-hash",
- "thiserror 2.0.21",
- "tracing",
-]
-
-[[package]]
-name = "pumpkin-macros"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "heck",
- "proc-macro-error2",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
-name = "pumpkin-native-wit"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "libloading",
- "object",
- "pumpkin-native-wit-macro",
- "tokio",
- "tracing",
- "wasmtime",
- "wit-component 0.264.0",
- "wit-parser 0.264.0",
-]
-
-[[package]]
-name = "pumpkin-native-wit-macro"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "anyhow",
- "heck",
- "indexmap",
- "proc-macro2",
- "syn 3.0.10",
- "wit-bindgen-core",
- "wit-component 0.264.0",
- "wit-parser 0.264.0",
-]
-
-[[package]]
-name = "pumpkin-nbt"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "bytes",
- "criterion",
- "flate2",
- "pumpkin-codecs",
- "tempfile",
- "thiserror 2.0.21",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "pumpkin-plugin-api"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "postcard",
- "serde_json",
- "tracing",
- "tracing-serde-structured",
- "wit-bindgen 0.64.0",
-]
-
-[[package]]
-name = "pumpkin-plugin-api-v0_2"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "postcard",
- "serde_json",
- "tokio",
- "tracing",
- "tracing-serde-structured",
- "wasmtime",
- "wit-bindgen 0.64.0",
-]
-
-[[package]]
-name = "pumpkin-plugin-runtime"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "futures",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "wasm-encoder 0.264.0",
- "wasmtime",
-]
-
-[[package]]
-name = "pumpkin-plugin-utils"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "ed25519-dalek",
- "hex",
- "pumpkin-plugin-api",
- "reqwest",
- "rustls",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "tempfile",
- "thiserror 2.0.21",
- "tracing",
- "webpki-root-certs",
-]
-
-[[package]]
-name = "pumpkin-protocol"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "aes 0.9.4",
- "base64 0.23.1",
- "bitflags 2.13.2",
- "bytes",
- "cfb8",
- "flate2",
- "pumpkin-data",
- "pumpkin-macros",
- "pumpkin-nbt",
- "pumpkin-util",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "uuid",
-]
-
-[[package]]
-name = "pumpkin-scheduler"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "futures",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "pumpkin-util"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "bytes",
- "colored",
- "criterion",
- "dashmap",
- "md5",
- "num-traits",
- "proc-macro2",
- "pumpkin-codecs",
- "pumpkin-nbt",
- "quote",
- "serde",
- "serde_json",
- "syn 3.0.10",
- "thiserror 2.0.21",
- "uuid",
-]
-
-[[package]]
-name = "pumpkin-wasm-host"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "pumpkin-core",
- "pumpkin-native-wit",
- "pumpkin-plugin-runtime",
- "pumpkin-wasm-host-common",
- "pumpkin-wasm-host-v0_1",
- "pumpkin-wasm-host-v0_2",
- "tempfile",
- "tokio",
- "tracing",
- "wasm-encoder 0.264.0",
- "wasmtime",
- "wasmtime-wasi",
- "wasmtime-wasi-http",
-]
-
-[[package]]
-name = "pumpkin-wasm-host-common"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "ed25519-dalek",
- "hex",
- "hyper",
- "postcard",
- "pumpkin-auth",
- "pumpkin-core",
- "pumpkin-data",
- "pumpkin-inventory",
- "pumpkin-plugin-runtime",
- "pumpkin-util",
- "pumpkin-world",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "tracing-serde-structured",
- "wasm-encoder 0.264.0",
- "wasmparser 0.264.0",
- "wasmtime",
- "wasmtime-wasi",
- "wasmtime-wasi-http",
-]
-
-[[package]]
-name = "pumpkin-wasm-host-v0_1"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "bytes",
- "pumpkin-config",
- "pumpkin-core",
- "pumpkin-data",
- "pumpkin-inventory",
- "pumpkin-macros",
- "pumpkin-nbt",
- "pumpkin-protocol",
- "pumpkin-util",
- "pumpkin-wasm-host-common",
- "pumpkin-world",
- "rand 0.10.3",
- "serde_json",
- "sysinfo",
- "time",
- "tokio",
- "tracing",
- "uuid",
- "wasmtime",
-]
-
-[[package]]
-name = "pumpkin-wasm-host-v0_2"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "bytes",
- "pumpkin-config",
- "pumpkin-core",
- "pumpkin-data",
- "pumpkin-inventory",
- "pumpkin-macros",
- "pumpkin-native-wit",
- "pumpkin-nbt",
- "pumpkin-protocol",
- "pumpkin-util",
- "pumpkin-wasm-host-common",
- "pumpkin-world",
- "rand 0.10.3",
- "serde_json",
- "sysinfo",
- "time",
- "tokio",
- "tracing",
- "uuid",
- "wasmtime",
-]
-
-[[package]]
-name = "pumpkin-world"
-version = "0.2.2+26.3-26.70"
-dependencies = [
- "arc-swap",
- "bitflags 2.13.2",
- "bytes",
- "criterion",
- "crossbeam",
- "dashmap",
- "flate2",
- "futures",
- "lz4-java-wrc",
- "md5",
- "pumpkin-config",
- "pumpkin-data",
- "pumpkin-nbt",
- "pumpkin-util",
- "rand 0.10.3",
- "rayon",
- "rustc-hash",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "slotmap",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tracing",
- "uuid",
- "xxhash-rust",
- "zrip",
 ]
 
 [[package]]

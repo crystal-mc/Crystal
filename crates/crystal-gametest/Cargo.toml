@@ -1,0 +1,24 @@
+[package]
+name = "crystal-gametest"
+version.workspace = true
+description = "Minecraft GameTest framework for Crystal."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+crystal-data = { workspace = true, features = ["block"] }
+crystal-macros.workspace = true
+crystal-nbt.workspace = true
+crystal-util.workspace = true
+crystal-world.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros"] }
+
+[lints]
+workspace = true

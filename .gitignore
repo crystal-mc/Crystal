@@ -112,9 +112,9 @@ data/*
 /assets/datapack/
 
 # project's configurations
-pumpkin.toml
+crystal.toml
 nethernet-key.der
-.pumpkin-server-id
+.crystal-server-id
 
 
 *.local.nbt
