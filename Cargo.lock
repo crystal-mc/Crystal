@@ -1115,7 +1115,7 @@ dependencies = [
 
 [[package]]
 name = "crystal"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "clap",
  "console-subscriber",
@@ -1137,7 +1137,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-api-macros"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "proc-macro-error2",
  "proc-macro2",
@@ -1147,7 +1147,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-auth"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "base64 0.23.1",
  "crypto-bigint",
@@ -1167,7 +1167,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-codecs"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "serde_json",
  "tracing",
@@ -1175,7 +1175,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-codegen"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "base64 0.23.1",
  "crystal-nbt",
@@ -1198,7 +1198,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-command"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "crystal-codecs",
  "crystal-data",
@@ -1213,7 +1213,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-config"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "crystal-util",
  "rand 0.10.3",
@@ -1227,7 +1227,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-core"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "aes 0.9.4",
  "arc-swap",
@@ -1289,7 +1289,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-data"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "crc32c",
  "criterion",
@@ -1308,7 +1308,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-fuzzer"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "clap",
  "colored",
@@ -1318,7 +1318,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-gametest"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "async-trait",
  "crystal-data",
@@ -1334,7 +1334,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-headless-client-bot"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "bytes",
  "crystal-config",
@@ -1353,7 +1353,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-inventory"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "crystal-data",
  "crystal-nbt",
@@ -1367,7 +1367,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-macros"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "heck",
  "proc-macro-error2",
@@ -1378,7 +1378,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-native-wit"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "crystal-native-wit-macro",
  "libloading",
@@ -1392,7 +1392,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-native-wit-macro"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "anyhow",
  "heck",
@@ -1406,7 +1406,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-nbt"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "bytes",
  "criterion",
@@ -1420,7 +1420,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-plugin-api"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "postcard",
  "serde_json",
@@ -1431,7 +1431,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-plugin-api-v0_2"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "postcard",
  "serde_json",
@@ -1444,7 +1444,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-plugin-runtime"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "futures",
  "thiserror 2.0.21",
@@ -1456,7 +1456,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-plugin-utils"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "crystal-plugin-api",
  "ed25519-dalek",
@@ -1474,7 +1474,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-protocol"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "aes 0.9.4",
  "base64 0.23.1",
@@ -1495,7 +1495,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-scheduler"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "futures",
  "thiserror 2.0.21",
@@ -1505,7 +1505,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-util"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "bytes",
  "colored",
@@ -1526,7 +1526,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-wasm-host"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "crystal-core",
  "crystal-native-wit",
@@ -1545,7 +1545,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-wasm-host-common"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "crystal-auth",
  "crystal-core",
@@ -1573,7 +1573,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-wasm-host-v0_1"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "bytes",
  "crystal-config",
@@ -1598,7 +1598,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-wasm-host-v0_2"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "bytes",
  "crystal-config",
@@ -1624,7 +1624,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-world"
-version = "0.2.2+26.3-26.70"
+version = "0.2.3+26.3-26.70"
 dependencies = [
  "arc-swap",
  "bitflags 2.13.2",

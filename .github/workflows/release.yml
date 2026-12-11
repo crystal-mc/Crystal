@@ -14,6 +14,10 @@ on:
         description: "Release Tag name (optional, defaults to Cargo.toml version)"
         required: false
         type: string
+      desktop_only:
+        description: "Build Linux and Windows x64 only, with unsigned Windows executables"
+        default: false
+        type: boolean
 
 env:
   CARGO_TERM_COLOR: always
@@ -24,24 +28,11 @@ jobs:
     name: Build & Sign Release
     runs-on: ${{ matrix.os }}
     strategy:
-      matrix:
-        include:
-          - os: ubuntu-latest
-            arch: X64
-          - os: ubuntu-latest
-            arch: X64-v3
-            rustflags: -C target-cpu=x86-64-v3
-          - os: ubuntu-26.04-arm
-            arch: ARM64
-          - os: windows-latest
-            arch: X64
-          - os: windows-latest
-            arch: X64-v3
-            rustflags: -C target-cpu=x86-64-v3
-          - os: windows-11-arm
-            arch: ARM64
-          - os: macos-latest
-            arch: ARM64
+      matrix: >-
+        ${{ fromJSON(inputs.desktop_only &&
+        '{"include":[{"os":"ubuntu-latest","arch":"X64"},{"os":"windows-latest","arch":"X64"}]}' ||
+        '{"include":[{"os":"ubuntu-latest","arch":"X64"},{"os":"ubuntu-latest","arch":"X64-v3","rustflags":"-C target-cpu=x86-64-v3"},{"os":"ubuntu-26.04-arm","arch":"ARM64"},{"os":"windows-latest","arch":"X64"},{"os":"windows-latest","arch":"X64-v3","rustflags":"-C target-cpu=x86-64-v3"},{"os":"windows-11-arm","arch":"ARM64"},{"os":"macos-latest","arch":"ARM64"}]}')
+        }}
     env:
       RUSTFLAGS: -Dwarnings ${{ matrix.rustflags }}
     steps:
@@ -56,7 +47,7 @@ jobs:
 
       - name: Build Release
         shell: bash
-        run: cargo build --verbose --release
+        run: cargo build --locked --release -p crystal
 
       - name: Prepare artifacts
         shell: bash
@@ -67,7 +58,7 @@ jobs:
           cp "target/release/crystal$EXT" "dist/crystal-${{ matrix.arch }}-${{ runner.os }}$EXT"
 
       - name: Upload unsigned Windows executable
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && !inputs.desktop_only
         uses: actions/upload-artifact@v7
         with:
           name: unsigned-${{ matrix.arch }}-${{ runner.os }}
@@ -75,7 +66,7 @@ jobs:
           retention-days: 14
 
       - name: Export executable
-        if: runner.os != 'Windows'
+        if: runner.os != 'Windows' || inputs.desktop_only
         uses: actions/upload-artifact@v7
         with:
           name: crystal-${{ matrix.arch }}-${{ runner.os }}
@@ -84,6 +75,7 @@ jobs:
 
   sign_windows_release:
     name: Sign Windows release
+    if: ${{ !inputs.desktop_only }}
     permissions:
       actions: read
     needs: build_release
@@ -131,6 +123,7 @@ jobs:
 
   build_android_release:
     name: Build project in release for Android (AArch64)
+    if: ${{ !inputs.desktop_only }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -166,6 +159,10 @@ jobs:
     permissions:
       contents: write
     needs: [build_release, sign_windows_release, build_android_release]
+    if: >-
+      ${{ !cancelled() && needs.build_release.result == 'success' &&
+      (inputs.desktop_only || (needs.sign_windows_release.result == 'success' &&
+      needs.build_android_release.result == 'success')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -175,15 +172,18 @@ jobs:
       - name: Determine tag name
         id: tag
         shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag_name }}
         run: |
-          if [ -n "${{ github.event.inputs.tag_name }}" ]; then
-            TAG="${{ github.event.inputs.tag_name }}"
-          elif [ "${{ github.ref_type }}" == "tag" ]; then
-            TAG="${{ github.ref_name }}"
+          if [ -n "$RELEASE_TAG" ]; then
+            TAG="$RELEASE_TAG"
+          elif [ "$GITHUB_REF_TYPE" == "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
           else
             VERSION=$(awk -F '"' '/^version/ {print $2}' Cargo.toml)
             TAG="${VERSION}"
           fi
+          git check-ref-format "refs/tags/$TAG"
           echo "tag_name=${TAG}" >> $GITHUB_OUTPUT
           echo "Determined release tag: ${TAG}"
 
@@ -205,7 +205,9 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.tag.outputs.tag_name }}
+          target_commitish: ${{ github.sha }}
           name: Release ${{ steps.tag.outputs.tag_name }}
+          body: ${{ inputs.desktop_only && 'Linux and Windows x64 builds. The Windows executable is unsigned.' || '' }}
           files: |
             dist/crystal*
             dist/checksums.sha256
