@@ -4814,18 +4814,38 @@ impl World {
         };
         let particle = explosion.particle();
         let sound = IdOr::<SoundEvent>::Id(explosion.sound() as u16);
+        let play_sound = explosion.play_sound();
         for player in self.players.load().iter() {
             if player.position().squared_distance_to_vec(&position) > 4096.0 {
                 continue;
             }
+            // Vanilla `ServerLevel.explode`: only a hit player carries their knockback.
+            let knockback = explosion.hit_player_knockback(player.entity_id());
             player.try_send_client_packet(&CExplosion::new(
                 position,
                 power,
                 block_count as i32,
-                None,
+                knockback,
                 VarInt(particle as i32),
                 sound.clone(),
+                play_sound,
             ));
+        }
+
+        // Bedrock has no explode packet; the closest equivalents are the level-event
+        // explosion particles and a level sound. Knockback already reached Bedrock
+        // victims as absolute own motion in `damage_entities`.
+        let chunk_pos = BlockPos::floored_v(position).chunk_position();
+        self.broadcast_to_chunk_bedrock(
+            chunk_pos,
+            &CLevelEvent {
+                event_id: VarInt(LevelEvent::ParticlesExplosion as i32),
+                position: position.to_f32_lossy(),
+                data: VarInt(0),
+            },
+        );
+        if play_sound {
+            self.play_bedrock_level_sound("random.explode", &position, 0);
         }
     }
 

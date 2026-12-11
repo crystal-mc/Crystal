@@ -1,5 +1,5 @@
 use std::sync::{
-    Arc,
+    Arc, Mutex,
     atomic::{AtomicU32, Ordering::Relaxed},
 };
 
@@ -19,11 +19,11 @@ use crystal_util::math::{
 };
 use crystal_world::chunk::ChunkData;
 use crystal_world::world::BlockAccessor;
-use rand::seq::SliceRandom;
-use rustc_hash::FxHashSet;
+use rand::{RngExt, seq::SliceRandom};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::{
-    block::{ExplodeArgs, collect_loot},
+    block::{ExplodeArgs, blocks::fire::fire::FireBlock, collect_loot},
     entity::{Entity, EntityBase, item::ItemEntity, projectile::is_redirectable, tnt::TNTEntity},
     world::loot::LootContextParameters,
 };
@@ -382,11 +382,15 @@ pub struct Explosion<'a> {
     large_particle: Particle,
     sound: Sound,
     from_wind_charge: bool,
+    with_fire: bool,
+    /// Vanilla `ServerExplosion.hitPlayers`: knockback owed to each player by entity id, sent
+    /// back to that player in the explode packet (`ClientboundExplodePacket.playerKnockback`).
+    hit_players: Mutex<FxHashMap<i32, Vector3<f64>>>,
 }
 
 impl<'a> Explosion<'a> {
     #[must_use]
-    pub const fn new(power: f32, pos: Vector3<f64>, block_interaction: BlockInteraction) -> Self {
+    pub fn new(power: f32, pos: Vector3<f64>, block_interaction: BlockInteraction) -> Self {
         Self {
             power,
             pos,
@@ -401,6 +405,8 @@ impl<'a> Explosion<'a> {
             large_particle: Particle::ExplosionEmitter,
             sound: Sound::EntityGenericExplode,
             from_wind_charge: false,
+            with_fire: false,
+            hit_players: Mutex::new(FxHashMap::default()),
         }
     }
 
@@ -511,6 +517,13 @@ impl<'a> Explosion<'a> {
         self
     }
 
+    /// Vanilla `ServerExplosion.fire`: create fire in the blown area afterwards.
+    #[must_use]
+    pub const fn with_fire(mut self, with_fire: bool) -> Self {
+        self.with_fire = with_fire;
+        self
+    }
+
     /// Mirrors `ServerExplosion.isSmall`.
     #[must_use]
     pub const fn is_small(&self) -> bool {
@@ -529,6 +542,25 @@ impl<'a> Explosion<'a> {
     #[must_use]
     pub const fn sound(&self) -> Sound {
         self.sound
+    }
+
+    /// Knockback this explosion owes the player with `entity_id`, if it hit them.
+    /// Vanilla `ServerExplosion.getHitPlayers`.
+    #[must_use]
+    pub fn hit_player_knockback(&self, entity_id: i32) -> Option<Vector3<f64>> {
+        self.hit_players
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&entity_id)
+            .copied()
+    }
+
+    /// Whether the explode packet plays its sound. Vanilla `ServerLevel.explode`:
+    /// `source == null || !source.isSilent()`.
+    #[must_use]
+    pub fn play_sound(&self) -> bool {
+        self.source
+            .is_none_or(|source| !source.get_entity().is_silent())
     }
 
     fn protects_rail(&self, world: &World, pos: &BlockPos, block: &Block) -> bool {
@@ -684,6 +716,7 @@ impl<'a> Explosion<'a> {
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     fn damage_entities(&self, world: &Arc<World>, blocks: &ExplosionChunks<'_>) {
         // Explosion is too small
         if self.power < 1.0e-5 {
@@ -794,9 +827,27 @@ impl<'a> Explosion<'a> {
                     Some(knockback)
                 };
                 if let Some(knockback) = knockback {
-                    // TODO vanilla sends a player's knockback in `ClientboundExplodePacket`, added to the client's
-                    // motion. Setting the motion here starts from the server's stale copy of a player's velocity.
-                    entity.add_velocity(knockback);
+                    if let Some(player) = entity_base.get_player() {
+                        if player.as_java().is_some() {
+                            // Vanilla `ServerLevel.explode` sends `hitPlayers` knockback to
+                            // the player, whose client adds it to its own motion. The server
+                            // copy of a player's velocity is stale (movement is
+                            // client-authoritative), so pushing it here would send the client
+                            // an absolute velocity and then apply the packet impulse on top.
+                            // Watchers follow the movement the client reports afterwards.
+                            self.hit_players
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                .insert(player.entity_id(), knockback);
+                        } else {
+                            entity.add_velocity(knockback);
+                            // Bedrock has no explode-packet knockback; send the pushed motion
+                            // to the player themselves like a hit.
+                            entity.mark_hurt();
+                        }
+                    } else {
+                        entity.add_velocity(knockback);
+                    }
                 }
             }
 
@@ -1033,10 +1084,23 @@ impl<'a> Explosion<'a> {
                 for (pos, stack) in drops {
                     world.drop_stack(&pos, stack);
                 }
-                // TODO: fire
                 blocks.len() as u32
             }
         };
+
+        // Vanilla `ServerExplosion.explode`: fire is created after the blocks are
+        // interacted with, over the same candidate positions.
+        if self.with_fire {
+            for pos in &blocks {
+                if rand::rng().random_range(0..3) == 0
+                    && world.get_block_state(pos).is_air()
+                    && world.get_block_state(&pos.down()).is_solid_render()
+                {
+                    let state = FireBlock.get_state_for_position(world, &Block::FIRE, pos);
+                    world.set_block_state(pos, state, BlockFlags::NOTIFY_ALL);
+                }
+            }
+        }
         Some(count)
     }
 }
@@ -1066,8 +1130,8 @@ fn add_or_append_stack(
 #[cfg(test)]
 mod tests {
     use super::{
-        BlockInteraction, Explosion, ExplosionDamageCalculator, SimpleExplosionDamageCalculator,
-        add_or_append_stack,
+        BlockInteraction, Explosion, ExplosionChunks, ExplosionDamageCalculator,
+        SimpleExplosionDamageCalculator, add_or_append_stack,
     };
     use crystal_data::item::Item;
     use crystal_data::item_stack::ItemStack;
@@ -1361,6 +1425,54 @@ mod tests {
         assert!(calc.should_block_explode(&explosion, &world, &pos, &Block::LEVER, 1.0));
 
         world.level.shutdown().await;
+        Ok(())
+    }
+
+    /// Vanilla `ServerExplosion.hurtEntities` + `ServerLevel.explode`: a player hit by an
+    /// explosion carries their knockback in `hitPlayers`, sent back to them in the explode
+    /// packet so their own client applies it. Regression test for wind charges thrown at
+    /// the thrower's feet, which only pushed the server's stale velocity copy.
+    #[tokio::test]
+    async fn explosion_records_knockback_for_hit_java_player()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use crate::entity::{EntityBase, ai::test_support};
+        use crystal_data::dimension::Dimension;
+
+        let folder = tempfile::tempdir()?;
+        let server = test_support::server(&folder).await?;
+        let world = server.get_world_from_dimension(&Dimension::OVERWORLD);
+        let (player, _peer) = test_support::java_sound_recipient(&server, &world, "BoomTest")?;
+        let feet = Vector3::new(8.5, 64.0, 8.5);
+        player.get_entity().set_pos(feet);
+
+        let explosion = Explosion::new(1.2, feet, BlockInteraction::TriggerBlock)
+            .with_damage_calculator(std::sync::Arc::new(SimpleExplosionDamageCalculator::new(
+                true,
+                false,
+                Some(1.22),
+                Some(&tag::Block::MINECRAFT_BLOCKS_WIND_CHARGE_EXPLOSIONS),
+            )))
+            .from_wind_charge();
+        let chunks = ExplosionChunks::around(
+            &world,
+            explosion.pos,
+            f64::from(explosion.power) * 2.0 + 2.0,
+        );
+        explosion.damage_entities(&world, &chunks);
+
+        let knockback = explosion
+            .hit_player_knockback(player.entity_id())
+            .expect("hit player must carry knockback for their explode packet");
+        assert!(
+            knockback.y > 0.5,
+            "burst at the player's feet must push up, got {knockback:?}"
+        );
+        // Java players must not also get the server-side push: `add_velocity` sends an
+        // absolute own velocity from the stale server copy, which the client would then
+        // add the packet impulse on top of.
+        assert_eq!(player.get_entity().velocity.load().y, 0.0);
+
+        server.shutdown().await;
         Ok(())
     }
 }

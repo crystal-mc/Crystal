@@ -29,6 +29,8 @@ pub struct CExplosion {
     pub sound: IdOr<SoundEvent>,
     /// The size of the block particles pool, used for debris visuals in 1.21.9+.
     pub block_particles_pool_size: VarInt,
+    /// Whether the client plays the explosion sound, written from 26.3.
+    pub play_sound: bool,
 }
 
 impl CExplosion {
@@ -40,6 +42,7 @@ impl CExplosion {
         knockback: Option<Vector3<f64>>,
         particle: VarInt,
         sound: IdOr<SoundEvent>,
+        play_sound: bool,
     ) -> Self {
         Self {
             center,
@@ -49,6 +52,7 @@ impl CExplosion {
             particle,
             sound,
             block_particles_pool_size: VarInt(0),
+            play_sound,
         }
     }
 }
@@ -95,7 +99,7 @@ impl ClientPacket for CExplosion {
 
             // Whether the explosion sound is played, added in 26.3
             if *version >= JavaMinecraftVersion::V_26_3 {
-                write.write_bool(true)?;
+                write.write_bool(self.play_sound)?;
             }
         } else {
             write.write_f32_be(self.radius)?;
@@ -173,6 +177,7 @@ mod tests {
             None,
             VarInt(Particle::ExplosionEmitter as i32),
             IdOr::Id(0),
+            true,
         );
         let mut bytes = Vec::new();
         packet.write_packet_data(&mut bytes, &version).unwrap();
@@ -188,5 +193,44 @@ mod tests {
             encoded_particle_id(JavaMinecraftVersion::V_26_3),
             VarInt(29)
         );
+    }
+
+    /// Vanilla field order for 26.3: center, radius, blockCount, optional knockback,
+    /// particle, sound, block particles (empty list), playSound.
+    #[test]
+    fn explosion_knockback_and_play_sound_encode_for_26_3() {
+        let packet = CExplosion::new(
+            Vector3::new(1.0, 2.0, 3.0),
+            1.2,
+            7,
+            Some(Vector3::new(0.1, 0.5, -0.2)),
+            VarInt(Particle::GustEmitterSmall as i32),
+            IdOr::Id(0),
+            false,
+        );
+        let mut bytes = Vec::new();
+        packet
+            .write_packet_data(&mut bytes, &JavaMinecraftVersion::V_26_3)
+            .unwrap();
+
+        // Center (3 f64) + radius (f32) + blockCount (i32), then the knockback option.
+        assert_eq!(bytes[32], 1);
+        let mut cursor = Cursor::new(&bytes);
+        cursor.seek(SeekFrom::Start(33)).unwrap();
+        let read_f64 = |cursor: &mut Cursor<&Vec<u8>>| {
+            let mut buf = [0u8; 8];
+            std::io::Read::read_exact(cursor, &mut buf).unwrap();
+            f64::from_be_bytes(buf)
+        };
+        assert_eq!(read_f64(&mut cursor), 0.1);
+        assert_eq!(read_f64(&mut cursor), 0.5);
+        assert_eq!(read_f64(&mut cursor), -0.2);
+        assert_eq!(VarInt::decode(&mut cursor).unwrap(), VarInt(34));
+        // Sound id+1, then the empty block-particles list, then playSound = false.
+        assert_eq!(VarInt::decode(&mut cursor).unwrap(), VarInt(1));
+        assert_eq!(VarInt::decode(&mut cursor).unwrap(), VarInt(0));
+        let mut last = [0u8; 1];
+        std::io::Read::read_exact(&mut cursor, &mut last).unwrap();
+        assert_eq!(last, [0]);
     }
 }
