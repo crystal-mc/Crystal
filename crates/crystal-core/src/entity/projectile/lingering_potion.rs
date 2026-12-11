@@ -10,6 +10,7 @@ use crate::{
 };
 use crystal_data::entity::EntityStatus;
 use crystal_data::item_stack::ItemStack;
+use crystal_data::world::WorldEvent;
 use crystal_protocol::bedrock::server::actor_event::ActorEventID;
 use crystal_protocol::java::client::play::CWorldEvent;
 use crystal_util::math::position::BlockPos;
@@ -101,6 +102,7 @@ impl EntityBase for LingeringPotionEntity {
         self
     }
 
+    #[allow(clippy::too_many_lines)]
     fn on_hit(&self, hit: crate::entity::projectile::ProjectileHit) {
         let world = self.get_entity().world.load();
         let hit_pos = hit.hit_pos();
@@ -122,13 +124,8 @@ impl EntityBase for LingeringPotionEntity {
         let search_box = self.get_entity().bounding_box.load().expand(4.0, 2.0, 4.0);
         rehydrate_axolotls_around(&world, &stack, &search_box);
 
-        // If no effects, just splash (like water bottles)
-        if effects.is_empty() {
-            extinguish_fire_if_water_potion(&world, hit_pos, &stack);
-            return;
-        }
-
-        // Play splash/break particles & sound
+        // Play splash/break particles & sound. Vanilla broadcasts these even for
+        // effect-less potions; only the cloud is skipped.
         let mut color = 0x385dc6; // default water-like color
         if let Some(pc) =
             stack.get_data_component::<crystal_data::data_component_impl::PotionContentsImpl>()
@@ -183,9 +180,24 @@ impl EntityBase for LingeringPotionEntity {
             chunk_pos,
             &CWorldEvent::new(event_id, block_pos, color, false),
         );
+        // Vanilla `AbstractThrownPotion.onHit`: break sound 1053/1054 unless silent.
+        if !self.get_entity().is_silent() {
+            world.sync_world_event(
+                if has_instant {
+                    WorldEvent::SoundInstantPotionSplash
+                } else {
+                    WorldEvent::SoundSpellPotionSplash
+                },
+                block_pos,
+                0,
+            );
+        }
 
         // Spawn and configure an `AreaEffectCloud` entity
         extinguish_fire_if_water_potion(&world, hit_pos, &stack);
+        if effects.is_empty() {
+            return;
+        }
 
         if let Some(server) = world.server.upgrade() {
             let mut event = crate::plugin::api::events::entity::lingering_potion_splash::LingeringPotionSplashEvent::new(
@@ -199,10 +211,18 @@ impl EntityBase for LingeringPotionEntity {
             }
         }
 
+        // Vanilla `ThrownLingeringPotion.onHitAsPotion`: cloud at the hit entity's
+        // position on an entity hit, else at the projectile; owner is the thrower.
+        let cloud_pos = match &hit {
+            crate::entity::projectile::ProjectileHit::Entity { entity, .. } => {
+                entity.get_entity().pos.load()
+            }
+            crate::entity::projectile::ProjectileHit::Block { .. } => self.get_entity().pos.load(),
+        };
         let cloud_entity = crate::entity::Entity::from_uuid(
             Uuid::new_v4(),
             world.clone(),
-            hit_pos,
+            cloud_pos,
             &crystal_data::entity::EntityType::AREA_EFFECT_CLOUD,
         );
         let cloud = crate::entity::area_effect_cloud::AreaEffectCloudEntity::create(
@@ -212,9 +232,10 @@ impl EntityBase for LingeringPotionEntity {
             600,
             3.0,
             20,
-            20,
+            10,
             -0.5,
-            -100,
+            0,
+            owner.as_deref().map(<dyn EntityBase>::get_entity),
         );
 
         world.spawn_entity(cloud);

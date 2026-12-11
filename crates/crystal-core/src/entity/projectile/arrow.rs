@@ -64,6 +64,8 @@ pub struct ArrowEntity {
     pub is_critical: AtomicBool,
     pub pierce_level: AtomicU8,
     pub punch_level: AtomicU8,
+    /// Vanilla `AbstractArrow.soundEvent` (crossbows set `CROSSBOW_HIT`).
+    pub hit_sound: RwLock<Sound>,
     pub flight: ArrowFlight,
     pub weapon: RwLock<Option<ItemStack>>,
 }
@@ -96,6 +98,7 @@ impl ArrowEntity {
             is_critical: AtomicBool::new(false),
             pierce_level: AtomicU8::new(0),
             punch_level: AtomicU8::new(0),
+            hit_sound: RwLock::new(Sound::EntityArrowHit),
             flight: ArrowFlight::new(),
             weapon: RwLock::new(None),
         }
@@ -128,6 +131,7 @@ impl ArrowEntity {
             is_critical: AtomicBool::new(false),
             pierce_level: AtomicU8::new(0),
             punch_level: AtomicU8::new(0),
+            hit_sound: RwLock::new(Sound::EntityArrowHit),
             flight: ArrowFlight::new(),
             weapon: RwLock::new(None),
         }
@@ -148,6 +152,22 @@ impl ArrowEntity {
     #[must_use]
     pub fn get_weapon_item(&self) -> Option<ItemStack> {
         self.weapon.read().ok().and_then(|w| w.clone())
+    }
+
+    /// Vanilla `AbstractArrow.setSoundEvent`.
+    pub fn set_hit_sound(&self, sound: Sound) {
+        *self
+            .hit_sound
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = sound;
+    }
+
+    #[must_use]
+    pub fn hit_sound(&self) -> Sound {
+        *self
+            .hit_sound
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Applies projectile-spawned enchantment effects matching vanilla `Projectile::applyOnProjectileSpawned`.
@@ -644,7 +664,7 @@ impl ArrowEntity {
             );
         }
 
-        abstract_arrow::stick_in_block(self, Sound::EntityArrowHit);
+        abstract_arrow::stick_in_block(self, self.hit_sound());
         self.set_critical(false);
         self.set_pierce_level(0);
     }
@@ -710,11 +730,7 @@ impl ArrowEntity {
                         .try_send_client_packet(&CGameEvent::new(GameEvent::ArrowHitPlayer, 0.0));
                 }
             }
-            self.play_entity_sound(
-                Sound::EntityArrowHit,
-                1.0,
-                abstract_arrow::hit_sound_pitch(),
-            );
+            self.play_entity_sound(self.hit_sound(), 1.0, abstract_arrow::hit_sound_pitch());
             if pierce == 0 {
                 entity.remove();
             }

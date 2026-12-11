@@ -6,6 +6,7 @@ use crate::{
     server::Server,
 };
 use crystal_data::item_stack::ItemStack;
+use crystal_data::world::WorldEvent;
 use crystal_data::{Block, BlockId};
 use crystal_protocol::java::client::play::CWorldEvent;
 use crystal_util::math::vector3::Vector3;
@@ -309,6 +310,18 @@ impl EntityBase for SplashPotionEntity {
             to_chunk_pos(&Vector2::new(block_pos.0.x, block_pos.0.z)),
             &CWorldEvent::new(event_id, block_pos, color, false),
         );
+        // Vanilla `AbstractThrownPotion.onHit`: break sound 1053/1054 unless silent.
+        if !self.get_entity().is_silent() {
+            world.sync_world_event(
+                if has_instant {
+                    WorldEvent::SoundInstantPotionSplash
+                } else {
+                    WorldEvent::SoundSpellPotionSplash
+                },
+                block_pos,
+                0,
+            );
+        }
 
         let search_box = self.get_entity().bounding_box.load().expand(4.0, 2.0, 4.0);
         rehydrate_axolotls_around(&world, &stack, &search_box);

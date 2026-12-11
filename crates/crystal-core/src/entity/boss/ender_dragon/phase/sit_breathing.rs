@@ -70,6 +70,7 @@ impl super::Phase for SitBreathingPhase {
                 20,   // wait time
                 0.5,  // radius on use
                 -100, // duration on use
+                None,
             );
             world.spawn_entity(cloud);
         }

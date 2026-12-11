@@ -97,6 +97,7 @@ impl AreaEffectCloudEntity {
         wait_time_in: i32,
         radius_on_use_in: f32,
         duration_on_use_in: i32,
+        owner_in: Option<&Entity>,
     ) -> Arc<dyn EntityBase> {
         entity
             .no_physics
@@ -114,7 +115,7 @@ impl AreaEffectCloudEntity {
             radius_on_use: Mutex::new(radius_on_use_in),
             duration_on_use: Mutex::new(duration_on_use_in),
             wait_time: Mutex::new(wait_time_in),
-            owner: EntityReference::none(),
+            owner: EntityReference::new(owner_in),
         };
 
         Arc::new(cloud)

@@ -50,6 +50,10 @@ impl ProjectileWeaponItem {
         };
         let arrow =
             ArrowEntity::new_shot_with_weapon(arrow_entity, shooter, projectile, weapon, pickup);
+        // Vanilla `CrossbowItem.createProjectile` sets the crossbow hit sound.
+        if weapon.item.id == Item::CROSSBOW.id {
+            arrow.set_hit_sound(crystal_data::sound::Sound::ItemCrossbowHit);
+        }
 
         // Apply data-driven weapon enchantment modifications
         arrow.set_base_damage(EnchantmentHelper::modify_damage(
