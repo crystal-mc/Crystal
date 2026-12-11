@@ -6,10 +6,10 @@
 #[must_use]
 pub fn get_test_function_source(path: &str) -> Option<&'static str> {
     match path {
-        "pumpkin:test_environment_setup" => Some(include_str!(
+        "crystal:test_environment_setup" => Some(include_str!(
             "../../../../assets/tests/datapacks/crystal-unit-test/data/crystal/function/test_environment_setup.mcfunction"
         )),
-        "pumpkin:test_environment_teardown" => Some(include_str!(
+        "crystal:test_environment_teardown" => Some(include_str!(
             "../../../../assets/tests/datapacks/crystal-unit-test/data/crystal/function/test_environment_teardown.mcfunction"
         )),
         _ => None,
@@ -19,7 +19,7 @@ pub fn get_test_function_source(path: &str) -> Option<&'static str> {
 #[allow(clippy::too_many_lines, clippy::large_stack_arrays)]
 pub const fn all_test_function_names() -> &'static [&'static str] {
     &[
-        "pumpkin:test_environment_setup",
-        "pumpkin:test_environment_teardown",
+        "crystal:test_environment_setup",
+        "crystal:test_environment_teardown",
     ]
 }

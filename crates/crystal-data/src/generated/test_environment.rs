@@ -6,11 +6,11 @@
 #[must_use]
 pub fn get_test_environment_json(path: &str) -> Option<&'static str> {
     match path {
+        "crystal:environment_with_function" => Some(include_str!(
+            "../../../../assets/tests/datapacks/crystal-unit-test/data/crystal/test_environment/environment_with_function.json"
+        )),
         "minecraft:default" | "default" => Some(include_str!(
             "../../../../assets/datapack/data/minecraft/test_environment/default.json"
-        )),
-        "pumpkin:environment_with_function" => Some(include_str!(
-            "../../../../assets/tests/datapacks/crystal-unit-test/data/crystal/test_environment/environment_with_function.json"
         )),
         _ => None,
     }
@@ -18,5 +18,5 @@ pub fn get_test_environment_json(path: &str) -> Option<&'static str> {
 #[must_use]
 #[allow(clippy::too_many_lines, clippy::large_stack_arrays)]
 pub const fn all_test_environment_names() -> &'static [&'static str] {
-    &["minecraft:default", "pumpkin:environment_with_function"]
+    &["crystal:environment_with_function", "minecraft:default"]
 }

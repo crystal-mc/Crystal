@@ -286,6 +286,54 @@ mod tests {
         assert_eq!(instance.padding, 0);
     }
 
+    /// Regression: the synced `minecraft:test_environment` registry must bind every
+    /// environment referenced by a synced test instance, or a vanilla client fails
+    /// registry freeze at `ClientboundFinishConfigurationPacket` with "Unbound values
+    /// in registry `minecraft:test_environment`" and disconnects during login. This
+    /// broke when the embedded datapack namespace was renamed without regenerating.
+    #[test]
+    fn embedded_test_instances_only_reference_known_environments() {
+        let mut registry = TestInstanceRegistry::new();
+        load_embedded_test_instances(&mut registry);
+
+        let environment_names = crystal_data::test_environment::all_test_environment_names();
+        for (id, instance) in &registry {
+            if let Value::String(environment) = &instance.environment {
+                assert!(
+                    environment_names.contains(&environment.as_str()),
+                    "test instance {id} references environment {environment} \
+                     which is not in the synced test_environment registry"
+                );
+            }
+        }
+
+        // The environments' function definitions must reference known functions too.
+        let function_names = crystal_data::test_function::all_test_function_names();
+        for &environment in environment_names {
+            let content = crystal_data::test_environment::get_test_environment_json(environment)
+                .expect("environment should have a JSON payload");
+            let value: Value = serde_json::from_str(content).expect("environment JSON parses");
+            let definitions = value
+                .get("definitions")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            for definition in &definitions {
+                if definition.get("type").and_then(Value::as_str) != Some("minecraft:function") {
+                    continue;
+                }
+                for key in ["setup", "teardown"] {
+                    if let Some(function) = definition.get(key).and_then(Value::as_str) {
+                        assert!(
+                            function_names.contains(&function),
+                            "environment {environment} references unknown function {function}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn loads_embedded_test_instances_including_always_pass() {
         let mut registry = TestInstanceRegistry::new();
