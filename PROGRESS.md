@@ -101,3 +101,13 @@ Running log. Every step taken is appended here with date/time, command or file, 
 - `cargo fmt --check` clean; clippy `-p crystal-data -p crystal-core --all-targets --all-features` clean (one `doc_markdown` lint in the new test fixed).
 - Rebuilt release exe: `cargo build --release --locked -p crystal` finished in 26m16s. New `target\release\crystal.exe`: 127,395,840 bytes, 2026-12-11 09:50. Boot smoke re-run: clean start (log now shows "Loaded 2 environment(s)"), all worlds loaded, listening 25565/19132, clean `stop`, exit 0, no panics.
 - User to re-test: join with the vanilla 26.3 client (should no longer kick at configuration finish), then the Step 8 play-test checklist (Wind Charge launch first).
+
+## Step 11 — Tipped arrow potion decay (2026-12-11)
+
+- Implemented vanilla 26.3 `Arrow.tick` behavior. After 600 ticks embedded in a block, an arrow with nonempty potion contents triggers a potion puff, clears its tracked effect color, and becomes a plain arrow for pickup and subsequent hits. The shared flight tick already tracks time in the block.
+- Added `crystal:tipped_arrow_potion_decay` to the GameTest list. It checks that the embedded arrow retains its tipped item before the threshold and has a plain arrow item afterward. Without the fix, the second assertion fails. The debug server also started and stopped cleanly.
+- GameTest verification passed 400 runs across all four rotations. The existing arrow support-removal GameTest also passed.
+- Nextest passed 1136 tests with one skipped across `crystal-core`, `crystal-data`, and `crystal`. Formatting and spell checks passed.
+- Clippy passed for the selected packages with `--no-deps`. The run with dependencies stopped at an existing `must_use_candidate` lint in `crystal-world`.
+- Real-client check pending. In Java 26.3 Survival, shoot a poison arrow into a block and stay nearby for about 30 seconds. Expect a burst of colored particles, then pick it up and confirm it is a plain arrow.
+- Still open from Step 5: mob-held mace smash area effects and respawn-anchor water-neighbor blast resistance. The client checks in Steps 8 and 10 remain pending in this log.

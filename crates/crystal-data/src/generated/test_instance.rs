@@ -642,6 +642,9 @@ pub fn get_test_instance_json(path: &str) -> Option<&'static str> {
         "crystal:team_join_moves_membership" => Some(include_str!(
             "../../../../assets/tests/datapacks/crystal-unit-test/data/crystal/test_instance/team_join_moves_membership.json"
         )),
+        "crystal:tipped_arrow_potion_decay" => Some(include_str!(
+            "../../../../assets/tests/datapacks/crystal-unit-test/data/crystal/test_instance/tipped_arrow_potion_decay.json"
+        )),
         "crystal:tnt_minecart_explodes_after_fall" => Some(include_str!(
             "../../../../assets/tests/datapacks/crystal-unit-test/data/crystal/test_instance/tnt_minecart_explodes_after_fall.json"
         )),
@@ -945,6 +948,7 @@ pub const fn all_test_instance_names() -> &'static [&'static str] {
         "crystal:target_block_egg_hit_emits_pulse_and_clears",
         "crystal:target_block_projectile_hit",
         "crystal:team_join_moves_membership",
+        "crystal:tipped_arrow_potion_decay",
         "crystal:tnt_minecart_explodes_after_fall",
         "crystal:tnt_primed_by_redstone_torch",
         "crystal:tnt_redstone_ignites",

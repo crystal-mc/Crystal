@@ -21,7 +21,7 @@ use crystal_data::entity::EntityType;
 use crystal_data::item::Item;
 use crystal_data::item_stack::ItemStack;
 use crystal_data::sound::Sound;
-use crystal_protocol::java::client::play::{CGameEvent, GameEvent, Metadata};
+use crystal_protocol::java::client::play::{CEntityStatus, CGameEvent, GameEvent, Metadata};
 use crystal_util::math::position::BlockPos;
 use crystal_util::math::vector3::Vector3;
 use crystal_util::version::JavaMinecraftVersion;
@@ -73,6 +73,8 @@ pub struct ArrowEntity {
 impl ArrowEntity {
     const ARROW_BASE_DAMAGE: f64 = 2.0;
     const WATER_INERTIA: f64 = 0.6;
+    const EXPOSED_POTION_DECAY_TIME: u32 = 600;
+    const EVENT_POTION_PUFF: i8 = 0;
     /// Seconds a flame arrow burns.
     const FLAME_SECONDS: f32 = 100.0;
     /// Seconds a burning arrow sets its target on fire.
@@ -549,6 +551,34 @@ impl EntityBase for ArrowEntity {
 
     fn tick(&self, caller: &dyn EntityBase, server: &Server) {
         abstract_arrow::tick(self, caller, server);
+        if self.entity.entity_type.id == EntityType::SPECTRAL_ARROW.id
+            || !self.flight.is_in_ground()
+            || self.flight.in_ground_time.load(Ordering::Relaxed) < Self::EXPOSED_POTION_DECAY_TIME
+        {
+            return;
+        }
+
+        let mut item_stack = self
+            .item_stack
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if item_stack
+            .get_data_component::<PotionContentsImpl>()
+            .is_some_and(|contents| {
+                contents.potion_id.is_some()
+                    || contents.custom_color.is_some()
+                    || !contents.custom_effects.is_empty()
+                    || contents.custom_name.is_some()
+            })
+        {
+            self.entity.world.load().send_to_tracking_players_and_self(
+                &self.entity,
+                &CEntityStatus::new(self.entity.entity_id, Self::EVENT_POTION_PUFF),
+            );
+            *item_stack = ItemStack::new(1, &Item::ARROW);
+            self.entity
+                .set_synced_data(crystal_data::tracked_data::arrow::ID_EFFECT_COLOR, -1);
+        }
     }
 
     fn on_hit(&self, hit: ProjectileHit) {

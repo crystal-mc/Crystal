@@ -114,3 +114,36 @@ pub(super) async fn test_arrow_falls_onto_block_below(test: GameTestContext) -> 
         .then_succeed();
     Ok(())
 }
+
+pub(super) async fn test_tipped_arrow_potion_decay(test: GameTestContext) -> GameTestResult<()> {
+    test.set_dimensions(5, 4, 5).await?;
+    let position = BlockPos::new(2, 1, 2);
+    test.set_block_default(&position, &Block::STONE).await?;
+    test.execute_command(
+        &position,
+        r#"summon minecraft:arrow ~ ~0.25 ~ {inGround:1b,item:{id:"minecraft:tipped_arrow",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:poison"}}}}"#,
+    )
+    .await?;
+
+    test.start_sequence()
+        .then_idle(580)
+        .then_execute(move |test| async move {
+            let matched = test.execute_command(
+                &position,
+                r#"execute if data entity @e[type=minecraft:arrow,distance=..2,limit=1] item{id:"minecraft:tipped_arrow"}"#,
+            )
+            .await?;
+            test.assert_true(matched == 1, "expected a tipped arrow before potion decay")
+        })
+        .then_idle(40)
+        .then_execute(move |test| async move {
+            let matched = test.execute_command(
+                &position,
+                r#"execute if data entity @e[type=minecraft:arrow,distance=..2,limit=1] item{id:"minecraft:arrow"}"#,
+            )
+            .await?;
+            test.assert_true(matched == 1, "expected a plain arrow after potion decay")
+        })
+        .then_succeed();
+    Ok(())
+}

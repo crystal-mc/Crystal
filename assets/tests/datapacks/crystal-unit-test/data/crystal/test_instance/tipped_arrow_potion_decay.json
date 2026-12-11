@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "structure": "minecraft:empty",
+  "function": "crystal:tipped_arrow_potion_decay",
+  "max_ticks": 650,
+  "setup_ticks": 0
+}
