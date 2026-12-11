@@ -120,3 +120,10 @@ Running log. Every step taken is appended here with date/time, command or file, 
 - Built the optimized Linux binary with system Rust 1.98.0 using `PATH=/usr/bin:/bin cargo build --release --locked -p crystal`. The build finished in 20m41s and produced `target/release/crystal`.
 - Verified that the release server started in a scratch directory, stopped cleanly with `stop`, and passed `crystal:tipped_arrow_potion_decay`. The real Java client check from Step 11 is still pending.
 - Pushed `fix/tipped-arrow-decay` to `origin` and verified that GitHub advertised commit `4f90afff1` on the branch.
+
+## Step 13 — Local server data relocation (2026-12-11)
+
+- Found the running Linux release server's working directory in the home directory. After the user authorized relocation, stopped the server gracefully and confirmed that the shutdown log reported completed world saves.
+- Moved the world, configuration, plugins, server data, Bedrock identity file, and Crystal session logs into `~/crystal-server`. Verified that the saved world and shutdown log are present there. The older log from a separate run remains in the home directory.
+- The server is stopped. To reuse the saved world, start the release binary with `~/crystal-server` as the working directory.
+- Copied the verified Linux release binary into the server directory and checked that it matches the build output byte for byte. Start it with `./crystal` from that directory.
