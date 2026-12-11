@@ -127,3 +127,17 @@ Running log. Every step taken is appended here with date/time, command or file, 
 - Moved the world, configuration, plugins, server data, Bedrock identity file, and Crystal session logs into `~/crystal-server`. Verified that the saved world and shutdown log are present there. The older log from a separate run remains in the home directory.
 - The server is stopped. To reuse the saved world, start the release binary with `~/crystal-server` as the working directory.
 - Copied the verified Linux release binary into the server directory and checked that it matches the build output byte for byte. Start it with `./crystal` from that directory.
+
+## Step 14 — Defer chunk generation workers until needed (2026-12-11)
+
+- Confirmed the repository was current and checked open issues and PRs. Used `0de3387bd` as the startup comparison build so both Linux release binaries contain the same gameplay fixes.
+- A dimension now creates its chunk generation pool on the first generation task. The scheduler keeps the original worker count and task limit for active dimensions. If workers cannot be created, the scheduler logs the error and processes generation inline.
+- Measured process launch to the readiness log in 35 alternating runs per binary for each fixture and CPU setting. Used the same seed, loopback listeners, and warm filesystem cache.
+  - Fresh world, 20 logical CPUs: 36.75 ms → 35.59 ms and 146 → 116 threads at readiness.
+  - Saved world, 20 logical CPUs: 36.69 ms → 34.92 ms and 146 → 116 threads.
+  - Fresh world, one logical CPU: 19.19 ms → 19.64 ms and 34 → 29 threads.
+  - Saved world, one logical CPU: 19.65 ms → 20.72 ms and 36 → 30 threads.
+- Ran eight alternating first-chunk trials per binary and CPU setting using `forceload add 0 0` in fresh worlds. Median request-to-loaded time was 241.34 ms → 215.99 ms on 20 logical CPUs and 1470.35 ms → 1421.26 ms on one. The one-CPU test simulates CPU scarcity on the same machine.
+- Criterion `chunk_gen_concurrent --quick` on `master` and the candidate measured 37.52 ms and 37.89 ms for 16 chunks on four threads. Criterion detected no significant change.
+- The Linux release build, release startup and shutdown, existing arrow support-removal GameTest, all seven headless bot scenarios, and 1361 Nextest tests passed. One Nextest test was skipped. Formatting and spelling checks passed. Clippy passed for `crystal-world` with the existing `must_use_candidate` lint allowed on the command line.
+- Installed the verified binary in `~/crystal-server` for the next launch. The running server was left on its original binary and no real-client session was run for this change.

@@ -93,7 +93,6 @@ pub struct GenerationSchedule {
     listener: Arc<ChunkListener>,
     lighting_config: LightingEngineConfig,
     last_unload: std::time::Instant,
-    generation_pool: Arc<rayon::ThreadPool>,
 }
 
 impl GenerationSchedule {
@@ -151,13 +150,6 @@ impl GenerationSchedule {
 
         let cpus = thread::available_parallelism().map_or(1, std::num::NonZero::get);
         let gen_threads = (cpus / 2).clamp(2, 16);
-        let generation_pool = Arc::new(
-            rayon::ThreadPoolBuilder::new()
-                .num_threads(gen_threads)
-                .thread_name(|i| format!("ChunkGen-{i}"))
-                .build()
-                .expect("Failed to build Chunk Generation ThreadPool"),
-        );
         let max_in_flight = (gen_threads * 2) as u16;
 
         let level_sched = level;
@@ -190,9 +182,8 @@ impl GenerationSchedule {
                     chunk_map: HashMap::default(),
                     lighting_config,
                     last_unload: std::time::Instant::now(),
-                    generation_pool,
                 };
-                scheduler.work(&level_sched);
+                scheduler.work(&level_sched, gen_threads);
             })
             .expect("Failed to spawn Scheduler Thread");
 
@@ -1340,7 +1331,8 @@ impl GenerationSchedule {
     }
 
     #[expect(clippy::too_many_lines)]
-    fn work(mut self, level: &Arc<Level>) {
+    fn work(mut self, level: &Arc<Level>, gen_threads: usize) {
+        let mut generation_pool = None;
         debug!(
             "schedule thread start id: {:?} name: {}",
             thread::current().id(),
@@ -1636,12 +1628,30 @@ impl GenerationSchedule {
                         let send_chunk = self.send_chunk.clone();
                         let level = level.clone();
 
-                        self.generation_pool.spawn(move || {
+                        let generate = move || {
                             let result = crate::chunk_system::worker_logic::run_generation(
                                 pos, cache, stage, &level,
                             );
                             let _ = send_chunk.send((pos, result));
+                        };
+                        let pool = generation_pool.get_or_insert_with(|| {
+                            match rayon::ThreadPoolBuilder::new()
+                                .num_threads(gen_threads)
+                                .thread_name(|i| format!("ChunkGen-{i}"))
+                                .build()
+                            {
+                                Ok(pool) => Some(pool),
+                                Err(err) => {
+                                    warn!("Failed to create chunk generation workers: {err}");
+                                    None
+                                }
+                            }
                         });
+                        if let Some(pool) = pool {
+                            pool.spawn(generate);
+                        } else {
+                            generate();
+                        }
                     }
                 }
             }
