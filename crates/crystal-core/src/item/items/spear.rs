@@ -221,12 +221,18 @@ impl SpearItem {
             // Vanilla syncs after the first knockback, so a hit player's own client
             // doesn't get the enchantment knockback.
             combat::sync_hit_player_velocity(target.as_ref(), old_movement);
-            let knockback_level = Self::knockback_level(stack);
-            if config.knockback && knockback_level > 0 {
+            // Vanilla `LivingEntity.getKnockback`: (ATTACK_KNOCKBACK + Knockback
+            // enchantment) / 2, delivered directly; `handle_knockback` halves, so
+            // pass the unhalved sum.
+            let knockback_strength = f64::from(Self::knockback_level(stack))
+                + player
+                    .living_entity
+                    .get_attribute_value(&Attributes::ATTACK_KNOCKBACK);
+            if config.knockback && knockback_strength > 0.0 {
                 combat::handle_knockback(
                     attacker,
                     target.as_ref(),
-                    f64::from(knockback_level),
+                    knockback_strength,
                     total_damage,
                 );
             }
@@ -395,12 +401,13 @@ impl SpearItem {
             );
         let mut affected = effects.knockback || dealt_damage;
         if effects.knockback && target.get_living_entity().is_some() {
-            // `handle_knockback` halves its strength, a mob's extra knockback does not.
+            // `handle_knockback` halves its strength, matching vanilla
+            // `LivingEntity.getKnockback`'s `/ 2` for the second call.
             combat::handle_knockback(attacker, target.as_ref(), 0.8, damage);
             let knockback = f64::from(Self::knockback_level(stack))
                 + living.get_attribute_value(&Attributes::ATTACK_KNOCKBACK);
             if knockback > 0.0 {
-                combat::handle_knockback(attacker, target.as_ref(), knockback * 2.0, damage);
+                combat::handle_knockback(attacker, target.as_ref(), knockback, damage);
             }
         }
         if effects.dismount

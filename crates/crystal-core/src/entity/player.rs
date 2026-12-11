@@ -1914,17 +1914,30 @@ impl Player {
                         Vector3::new(pos.x + 1.0, pos.y + 0.5, pos.z + 1.0),
                     );
                     let victims = world.get_all_at_box(&search_box);
+                    let yaw = f64::from(attacker_entity.yaw.load()).to_radians();
                     for other_victim in victims {
                         if other_victim.get_entity().entity_id != victim_entity.entity_id
                             && other_victim.get_entity().entity_id != attacker_entity.entity_id
-                        {
-                            other_victim.damage_with_context(
+                            && other_victim.damage_with_context(
                                 other_victim.as_ref(),
                                 sweep_damage,
                                 DamageType::PLAYER_ATTACK,
                                 None,
                                 Some(self),
                                 Some(self),
+                            )
+                            && let Some(other_living) = other_victim.get_living_entity()
+                        {
+                            // Vanilla `Player.doSweepAttack`: a hurt sweep victim also takes
+                            // the sweep knockback along the attacker's facing.
+                            other_living.knockback(
+                                other_victim.as_ref(),
+                                0.4,
+                                yaw.sin(),
+                                -yaw.cos(),
+                                Some(self),
+                                Some(self),
+                                sweep_damage,
                             );
                         }
                     }

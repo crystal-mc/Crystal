@@ -617,12 +617,12 @@ impl EnderDragonEntity {
                 let zd = player_pos.z - zm;
                 let dd = (xd * xd + zd * zd).max(0.1);
 
-                player.living_entity.entity.apply_knockback(
-                    4.0,
-                    xd / dd,
-                    zd / dd,
-                    Some(&self.mob_entity.living_entity.entity),
-                );
+                // Vanilla `EnderDragon.knockBack`: an additive push, not knockback.
+                player.living_entity.entity.push_by(Vector3::new(
+                    xd / dd * 4.0,
+                    0.2,
+                    zd / dd * 4.0,
+                ));
                 player.get_entity().send_velocity();
 
                 if !self
@@ -630,8 +630,16 @@ impl EnderDragonEntity {
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .is_sitting()
+                    && (self as &dyn EntityBase).do_teams_allow_damage(player.as_ref())
                 {
-                    player.damage(self, 5.0, DamageType::MOB_ATTACK);
+                    player.damage_with_context(
+                        player.as_ref(),
+                        5.0,
+                        DamageType::MOB_ATTACK,
+                        None,
+                        Some(self),
+                        Some(self),
+                    );
                 }
             }
         }

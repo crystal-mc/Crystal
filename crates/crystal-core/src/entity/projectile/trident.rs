@@ -381,6 +381,30 @@ impl TridentEntity {
             Some(owner.as_deref().unwrap_or(self)),
         );
         if hurt {
+            // Vanilla `AbstractArrow.doKnockback`: Punch on the trident pushes the
+            // target along the projectile's flight, scaled by knockback resistance.
+            let punch = EnchantmentHelper::modify_knockback(&weapon_stack, 0.0);
+            if punch > 0.0
+                && let Some(living) = target.get_living_entity()
+            {
+                let resistance = (1.0
+                    - living.get_attribute_value(
+                        &crystal_data::attributes::Attributes::KNOCKBACK_RESISTANCE,
+                    ))
+                .max(0.0);
+                let velocity = self.entity.velocity.load();
+                let push = Vector3::new(velocity.x, 0.0, velocity.z).normalize()
+                    * (f64::from(punch) * 0.6 * resistance);
+                if push.length_squared() > 0.0 {
+                    let target_entity = &living.entity;
+                    target_entity
+                        .velocity
+                        .store(target_entity.velocity.load() + Vector3::new(push.x, 0.1, push.z));
+                    target_entity
+                        .velocity_dirty
+                        .store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+            }
             EnchantmentHelper::on_trident_post_attack(
                 &world,
                 &self.entity,
