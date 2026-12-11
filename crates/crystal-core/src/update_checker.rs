@@ -294,7 +294,7 @@ mod tests {
             axum::serve(listener, app).await.unwrap();
         });
 
-        let url = format!("http://127.0.0.1:{port}/repos/Pumpkin-MC/Pumpkin/releases/latest");
+        let url = format!("http://127.0.0.1:{port}/repos/Crystal-MC/Crystal/releases/latest");
 
         let newer = check_for_updates_from_url(&url, "0.2.1+26.3-26.60", 5000, 5000)
             .await
