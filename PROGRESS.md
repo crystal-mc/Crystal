@@ -143,3 +143,9 @@ Running log. Every step taken is appended here with date/time, command or file, 
 - Installed the verified binary in `~/crystal-server` for the next launch. The running server was left on its original binary and no real-client session was run for this change.
 - Published `perf/lazy-chunk-generation-pools` on GitHub and verified that the remote branch contains optimization commit `eade672de`.
 - Fast-forwarded GitHub `master` to include the arrow fix, startup optimization, and their progress entries.
+
+## Step 15 — Crystal 0.2.3 desktop release (2026-12-11)
+
+- Bumped the workspace version to `0.2.3+26.3-26.70` and dispatched the Linux and Windows x64 release workflow from `master` at `e48b51414`.
+- Published the two executables and `checksums.sha256`. Both published SHA-256 digests match the checksum file. The Windows executable is unsigned and was built by GitHub Actions. No Windows runtime test was run.
+- Downloaded the Linux build and verified both normal startup and shutdown and the `crystal:tipped_arrow_potion_decay` GameTest.
