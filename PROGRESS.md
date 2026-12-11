@@ -111,3 +111,12 @@ Running log. Every step taken is appended here with date/time, command or file, 
 - Clippy passed for the selected packages with `--no-deps`. The run with dependencies stopped at an existing `must_use_candidate` lint in `crystal-world`.
 - Real-client check pending. In Java 26.3 Survival, shoot a poison arrow into a block and stay nearby for about 30 seconds. Expect a burst of colored particles, then pick it up and confirm it is a plain arrow.
 - Still open from Step 5: mob-held mace smash area effects and respawn-anchor water-neighbor blast resistance. The client checks in Steps 8 and 10 remain pending in this log.
+
+## Step 12 — Repository sync, Linux release, and branch publication (2026-12-11)
+
+- Added a local rule to `AGENTS.md` to check the official Crystal repository for updates and pull them in before editing while preserving local work. The rule remains an uncommitted change.
+- Checked the official repository and fast-forwarded local `master` by six commits to `b950d0337`. Created `fix/tipped-arrow-decay` from that base and committed the arrow fix, GameTest, and progress entry as `4f90afff1`.
+- The default Cargo command failed before compilation when Rustup tried to update stable to Rust 1.100.1. Installation of `rust-std-wasm32-wasip3` conflicted with an existing `crt1-command.o`, and the rollback reported nonempty directories.
+- Built the optimized Linux binary with system Rust 1.98.0 using `PATH=/usr/bin:/bin cargo build --release --locked -p crystal`. The build finished in 20m41s and produced `target/release/crystal`.
+- Verified that the release server started in a scratch directory, stopped cleanly with `stop`, and passed `crystal:tipped_arrow_potion_decay`. The real Java client check from Step 11 is still pending.
+- Pushed `fix/tipped-arrow-decay` to `origin` and verified that GitHub advertised commit `4f90afff1` on the branch.
