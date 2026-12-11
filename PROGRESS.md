@@ -141,3 +141,4 @@ Running log. Every step taken is appended here with date/time, command or file, 
 - Criterion `chunk_gen_concurrent --quick` on `master` and the candidate measured 37.52 ms and 37.89 ms for 16 chunks on four threads. Criterion detected no significant change.
 - The Linux release build, release startup and shutdown, existing arrow support-removal GameTest, all seven headless bot scenarios, and 1361 Nextest tests passed. One Nextest test was skipped. Formatting and spelling checks passed. Clippy passed for `crystal-world` with the existing `must_use_candidate` lint allowed on the command line.
 - Installed the verified binary in `~/crystal-server` for the next launch. The running server was left on its original binary and no real-client session was run for this change.
+- Published `perf/lazy-chunk-generation-pools` on GitHub and verified that the remote branch contains optimization commit `eade672de`.
