@@ -1,20 +1,44 @@
-use crate::entity::projectile::owner::ProjectileOwner;
 use std::sync::{Arc, RwLock};
 
-use crate::{
-    entity::{Entity, EntityBase, projectile::ThrownItemEntity},
-    server::Server,
+use crystal_data::{
+    block_properties::{CampfireLikeProperties, CandleCakeProperties, CandleLikeProperties},
+    data_component_impl::{PotionContentsImpl, PotionDurationScaleImpl},
+    entity::EntityType,
+    game_event::GameEvent,
+    item::Item,
+    item_stack::ItemStack,
+    potion::{Effect, Potion},
+    sound::{Sound, SoundCategory},
+    tag::{self, Tag, Taggable},
+    world::WorldEvent,
 };
-use crystal_data::item_stack::ItemStack;
-use crystal_data::world::WorldEvent;
-use crystal_data::{Block, BlockId};
-use crystal_protocol::java::client::play::CWorldEvent;
-use crystal_util::math::vector3::Vector3;
-use crystal_util::math::{boundingbox::BoundingBox, vector2::Vector2};
-use crystal_util::math::{position::BlockPos, vector2::to_chunk_pos};
+use crystal_nbt::compound::NbtCompound;
+use crystal_protocol::{
+    bedrock::server::actor_event::{ActorEventID, SActorEvent},
+    codec::item_stack_seralizer::ItemStackSerializer,
+};
+use crystal_util::math::{boundingbox::BoundingBox, position::BlockPos};
 use crystal_world::world::BlockFlags;
 
+use super::{ProjectileHit, ThrownItemEntity, compute_margin, owner::ProjectileOwner};
+use crate::{
+    block::blocks::campfire::CampfireBlock,
+    entity::{
+        Entity, EntityBase,
+        living::{EffectSource, INFINITE_DURATION, LivingEntity, ends_within},
+    },
+    item::potion::{PotionContents, PotionEffect},
+    plugin::api::events::entity::potion_splash::PotionSplashEvent,
+    server::Server,
+    world::{World, game_event::GameEventContext},
+};
+
 const GRAVITY: f64 = 0.05;
+const SPLASH_RANGE: f64 = 4.0;
+const SPLASH_HEIGHT: f64 = 2.0;
+const SPLASH_RANGE_SQ: f64 = SPLASH_RANGE * SPLASH_RANGE;
+const MIN_EFFECT_DURATION: i32 = 20;
+const BASE_POTION_COLOR: i32 = 0xff38_5dc6u32 as i32;
 
 pub struct SplashPotionEntity {
     pub thrown: ThrownItemEntity,
@@ -23,7 +47,6 @@ pub struct SplashPotionEntity {
 
 impl SplashPotionEntity {
     pub fn new(entity: Entity) -> Self {
-        entity.set_velocity(Vector3::new(0.0, 0.1, 0.0));
         let thrown = ThrownItemEntity {
             entity,
             owner: ProjectileOwner::none(),
@@ -32,16 +55,15 @@ impl SplashPotionEntity {
 
         Self {
             thrown,
-            item_stack: RwLock::new(ItemStack::new(1, &crystal_data::item::Item::SPLASH_POTION)),
+            item_stack: RwLock::new(ItemStack::new(1, &Item::SPLASH_POTION)),
         }
     }
 
     pub fn new_shot(entity: Entity, shooter: &Entity) -> Self {
         let thrown = ThrownItemEntity::new(entity, shooter, GRAVITY);
-        thrown.entity.set_velocity(Vector3::new(0.0, 0.1, 0.0));
         Self {
             thrown,
-            item_stack: RwLock::new(ItemStack::new(1, &crystal_data::item::Item::SPLASH_POTION)),
+            item_stack: RwLock::new(ItemStack::new(1, &Item::SPLASH_POTION)),
         }
     }
 
@@ -52,24 +74,116 @@ impl SplashPotionEntity {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         *write = item_stack;
     }
+
+    fn on_hit_as_potion(
+        &self,
+        world: &World,
+        hit: &ProjectileHit,
+        stack: &ItemStack,
+        owner: Option<&dyn EntityBase>,
+        effects: &[PotionEffect],
+    ) {
+        let entity = self.get_entity();
+        let potion_box = entity
+            .bounding_box
+            .load()
+            .shift(hit.hit_pos() - entity.pos.load());
+        let margin = compute_margin(entity);
+        let mut affected = Vec::new();
+        for candidate in
+            world.get_all_at_box(&potion_box.expand(SPLASH_RANGE, SPLASH_HEIGHT, SPLASH_RANGE))
+        {
+            let target = candidate.get_entity();
+            if candidate.is_spectator()
+                || target.entity_type == &EntityType::ARMOR_STAND
+                || !candidate
+                    .get_living_entity()
+                    .is_some_and(LivingEntity::is_alive)
+            {
+                continue;
+            }
+            let target_box = target.bounding_box.load().expand_all(margin);
+            let distance = potion_box.squared_distance_to(&target_box);
+            if distance < SPLASH_RANGE_SQ {
+                affected.push((candidate, 1.0 - distance.sqrt() / SPLASH_RANGE));
+            }
+        }
+
+        if let Some(server) = world.server.upgrade() {
+            let event = PotionSplashEvent::new(
+                entity.entity_id,
+                entity.block_pos.load(),
+                stack.item.registry_key.to_string(),
+                affected
+                    .iter()
+                    .map(|(target, _)| target.get_entity().entity_id)
+                    .collect(),
+            );
+            let event = server.plugin_manager.fire_blocking(&server, event);
+            if event.cancelled {
+                return;
+            }
+            affected.retain(|(target, _)| {
+                event
+                    .affected_entities
+                    .contains(&target.get_entity().entity_id)
+            });
+        }
+
+        let duration_scale = stack
+            .get_data_component::<PotionDurationScaleImpl>()
+            .map_or(1.0, |scale| f64::from(scale.scale));
+        let effect_source = owner.unwrap_or(self);
+        for (target, scale) in affected {
+            let Some(living) = target.get_living_entity() else {
+                continue;
+            };
+            for &(effect_type, duration, amplifier, ambient, visible, _) in effects {
+                if living.apply_instant_effect(
+                    effect_type,
+                    amplifier,
+                    Some(scale),
+                    Some(EffectSource {
+                        direct: self,
+                        owner,
+                    }),
+                ) {
+                    continue;
+                }
+                let duration = if duration == INFINITE_DURATION {
+                    duration
+                } else {
+                    (scale * f64::from(duration) * duration_scale + 0.5) as i32
+                };
+                if !ends_within(duration, MIN_EFFECT_DURATION) {
+                    living.add_effect_with_source(
+                        Effect {
+                            effect_type,
+                            duration,
+                            amplifier,
+                            ambient,
+                            show_particles: visible,
+                            show_icon: visible,
+                            blend: false,
+                        },
+                        Some(effect_source),
+                    );
+                }
+            }
+        }
+    }
 }
 
-const SPLASH_RANGE_SQ: f64 = 16.0;
-
-fn is_water_potion(stack: &ItemStack) -> bool {
+fn base_potion(stack: &ItemStack) -> Option<&'static Potion> {
     stack
-        .get_data_component::<crystal_data::data_component_impl::PotionContentsImpl>()
-        .and_then(|pc| pc.potion_id)
-        == Some(crystal_data::potion::Potion::WATER.id as i32)
-}
-
-fn potion_has_tag(stack: &ItemStack, tag: crystal_data::tag::Tag) -> bool {
-    let (names, ids) = tag;
-    stack
-        .get_data_component::<crystal_data::data_component_impl::PotionContentsImpl>()
+        .get_data_component::<PotionContentsImpl>()
         .and_then(|contents| contents.potion_id)
         .and_then(|id| u8::try_from(id).ok())
-        .and_then(crystal_data::potion::Potion::from_id)
+        .and_then(Potion::from_id)
+}
+
+fn potion_has_tag(stack: &ItemStack, (names, ids): Tag) -> bool {
+    base_potion(stack)
         .is_some_and(|potion| names.contains(&potion.name) || ids.contains(&u16::from(potion.id)))
 }
 
@@ -88,7 +202,7 @@ fn rehydrates_axolotls(stack: &ItemStack) -> bool {
 }
 
 pub(crate) fn rehydrate_axolotls_around(
-    world: &Arc<crate::world::World>,
+    world: &Arc<World>,
     stack: &ItemStack,
     search_box: &BoundingBox,
 ) {
@@ -105,36 +219,73 @@ pub(crate) fn rehydrate_axolotls_around(
     }
 }
 
-/// Extinguishes fire (including soul fire) at the hit position and its four horizontal neighbors.
-fn extinguish_fire(world: &Arc<crate::world::World>, hit_pos: Vector3<f64>) {
-    let air_state_id = Block::AIR.default_state.id;
-
-    let neighbors = [
-        hit_pos,
-        Vector3::new(hit_pos.x + 1.0, hit_pos.y, hit_pos.z),
-        Vector3::new(hit_pos.x - 1.0, hit_pos.y, hit_pos.z),
-        Vector3::new(hit_pos.x, hit_pos.y, hit_pos.z + 1.0),
-        Vector3::new(hit_pos.x, hit_pos.y, hit_pos.z - 1.0),
-    ];
-
-    for p in neighbors {
-        let pos = BlockPos(Vector3::new(
-            p.x.floor() as i32,
-            p.y.floor() as i32,
-            p.z.floor() as i32,
-        ));
-        let state_id = world.get_block_state_id(&pos);
-        let raw_block_id = state_id.to_block_id();
-        if raw_block_id == BlockId::FIRE || raw_block_id == BlockId::SOUL_FIRE {
-            world.set_block_state(&pos, air_state_id, BlockFlags::NOTIFY_ALL);
+fn douse_fire(
+    world: &Arc<World>,
+    pos: BlockPos,
+    potion: &dyn EntityBase,
+    owner: Option<&dyn EntityBase>,
+) {
+    let (block, state) = world.get_block_and_state(&pos);
+    if block.has_tag(&tag::Block::MINECRAFT_FIRE) {
+        if world
+            .break_block_if_state(
+                &pos,
+                state.id,
+                BlockFlags::NOTIFY_ALL | BlockFlags::SKIP_DROPS,
+            )
+            .is_some()
+        {
+            world.emit_game_event_with_context(
+                GameEvent::BlockDestroy.name(),
+                pos.to_centered_f64(),
+                &GameEventContext {
+                    source_entity: Some(potion),
+                },
+            );
         }
+        return;
     }
+
+    let unlit = if block.has_tag(&tag::Block::MINECRAFT_CANDLES) {
+        let mut props = CandleLikeProperties::from_state_id(state.id);
+        if !props.lit {
+            return;
+        }
+        props.lit = false;
+        props.to_state_id(block)
+    } else if block.has_tag(&tag::Block::MINECRAFT_CANDLE_CAKES) {
+        let mut props = CandleCakeProperties::from_state_id(state.id);
+        if !props.lit {
+            return;
+        }
+        props.lit = false;
+        props.to_state_id(block)
+    } else if CampfireBlock::is_lit_campfire(block, state.id) {
+        let mut props = CampfireLikeProperties::from_state_id(state.id);
+        props.lit = false;
+        world.sync_world_event(WorldEvent::SoundExtinguishFire, pos, 0);
+        world.emit_game_event_with_context(
+            GameEvent::BlockChange.name(),
+            pos.to_centered_f64(),
+            &GameEventContext {
+                source_entity: owner,
+            },
+        );
+        world.set_block_state(&pos, props.to_state_id(block), BlockFlags::NOTIFY_ALL);
+        return;
+    } else {
+        return;
+    };
+
+    world.set_block_state(&pos, unlit, BlockFlags::NOTIFY_ALL);
+    world.play_block_sound(Sound::BlockCandleExtinguish, SoundCategory::Blocks, pos);
+    world.emit_game_event(GameEvent::BlockChange.name(), pos.to_centered_f64());
 }
 
 /// Hurts water sensitive entities and puts out burning ones within splash range.
 pub(crate) fn affect_entities_around(
     potion: &dyn EntityBase,
-    world: &Arc<crate::world::World>,
+    world: &Arc<World>,
     stack: &ItemStack,
     owner: Option<&dyn EntityBase>,
 ) {
@@ -148,7 +299,11 @@ pub(crate) fn affect_entities_around(
     }
     let potion_entity = potion.get_entity();
     let potion_pos = potion_entity.pos.load();
-    let search_box = potion_entity.bounding_box.load().expand(4.0, 2.0, 4.0);
+    let search_box =
+        potion_entity
+            .bounding_box
+            .load()
+            .expand(SPLASH_RANGE, SPLASH_HEIGHT, SPLASH_RANGE);
     for entity in world.get_all_at_box(&search_box) {
         if entity.get_living_entity().is_none()
             || !(entity.is_sensitive_to_water() || entity.is_on_fire())
@@ -184,12 +339,26 @@ pub(crate) fn affect_entities_around(
 }
 
 pub(crate) fn extinguish_fire_if_water_potion(
-    world: &Arc<crate::world::World>,
-    hit_pos: Vector3<f64>,
+    world: &Arc<World>,
+    hit: &ProjectileHit,
     stack: &ItemStack,
+    potion: &dyn EntityBase,
+    owner: Option<&dyn EntityBase>,
 ) {
-    if is_water_potion(stack) {
-        extinguish_fire(world, hit_pos);
+    if let ProjectileHit::Block { pos, face, .. } = hit
+        && potion_has_tag(stack, tag::Potion::MINECRAFT_DOUSES_FIRE)
+    {
+        let adjacent = pos.offset(face.to_offset());
+        douse_fire(world, adjacent, potion, owner);
+        douse_fire(world, *pos, potion, owner);
+        for neighbor in [
+            adjacent.north(),
+            adjacent.east(),
+            adjacent.south(),
+            adjacent.west(),
+        ] {
+            douse_fire(world, neighbor, potion, owner);
+        }
     }
 }
 
@@ -212,8 +381,35 @@ impl EntityBase for SplashPotionEntity {
         // Sync the item stack
         entity.set_synced_data(
             crystal_data::tracked_data::splash_potion::ITEM_STACK,
-            crystal_protocol::codec::item_stack_seralizer::ItemStackSerializer::from(stack.clone()),
+            ItemStackSerializer::from(stack.clone()),
         );
+    }
+
+    fn write_custom_nbt(&self, nbt: &mut NbtCompound) {
+        let stack = self
+            .item_stack
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(item) = stack.to_nbt() {
+            nbt.put_compound("Item", item);
+        }
+    }
+
+    fn read_custom_nbt(&self, nbt: &NbtCompound) {
+        if let Some(stack) = nbt
+            .get_compound("Item")
+            .and_then(ItemStack::read_item_stack)
+        {
+            self.set_item_stack(stack.copy_with_count(1));
+            self.init_data_tracker();
+        }
+    }
+
+    fn remove_custom_nbt(&self, removed: &[Box<str>]) {
+        if removed.iter().any(|key| key.as_ref() == "Item") {
+            self.set_item_stack(ItemStack::new(1, &Item::SPLASH_POTION));
+            self.init_data_tracker();
+        }
     }
 
     fn tick(&self, caller: &dyn EntityBase, server: &Server) {
@@ -231,177 +427,90 @@ impl EntityBase for SplashPotionEntity {
         self
     }
 
-    #[allow(clippy::too_many_lines)]
-    fn on_hit(&self, hit: crate::entity::projectile::ProjectileHit) {
-        let world = self.get_entity().world.load();
-        let hit_pos = hit.hit_pos();
-
-        // Extinguish fire if it's a water potion
+    fn on_hit(&self, hit: ProjectileHit) {
+        let entity = self.get_entity();
+        let world = entity.world.load();
         let stack = self
             .item_stack
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
-        extinguish_fire_if_water_potion(&world, hit_pos, &stack);
 
-        // Send impact entity status (plays break particles)
-        world.send_entity_status(
-            self.get_entity(),
-            crystal_data::entity::EntityStatus::Death,
-            crystal_protocol::bedrock::server::actor_event::ActorEventID::Death,
-        );
-
-        let effects = crate::item::potion::PotionContents::read_potion_effects(&stack);
-
-        // Calculate color: custom_color if present, else blend of effects, else default water color
-        let mut color = 0x385dc6; // default water-like color
-        if let Some(pc) =
-            stack.get_data_component::<crystal_data::data_component_impl::PotionContentsImpl>()
-        {
-            if let Some(c) = pc.custom_color {
-                color = c;
-            } else if !effects.is_empty() {
-                let mut r_sum = 0.0;
-                let mut g_sum = 0.0;
-                let mut b_sum = 0.0;
-                let count = effects.len() as f32;
-                for (eff, _, _, _, _, _) in &effects {
-                    let c = eff.color;
-                    r_sum += ((c >> 16) & 0xFF) as f32;
-                    g_sum += ((c >> 8) & 0xFF) as f32;
-                    b_sum += (c & 0xFF) as f32;
-                }
-                let r = (r_sum / count) as i32;
-                let g = (g_sum / count) as i32;
-                let b = (b_sum / count) as i32;
-                color = (r << 16) | (g << 8) | b;
-            }
-        } else if !effects.is_empty() {
-            let mut r_sum = 0.0;
-            let mut g_sum = 0.0;
-            let mut b_sum = 0.0;
-            let count = effects.len() as f32;
-            for (eff, _, _, _, _, _) in &effects {
-                let c = eff.color;
-                r_sum += ((c >> 16) & 0xFF) as f32;
-                g_sum += ((c >> 8) & 0xFF) as f32;
-                b_sum += (c & 0xFF) as f32;
-            }
-            let r = (r_sum / count) as i32;
-            let g = (g_sum / count) as i32;
-            let b = (b_sum / count) as i32;
-            color = (r << 16) | (g << 8) | b;
-        }
-
-        // Play splash particles
-        let has_instant = effects.iter().any(|(e, _, _, _, _, _)| {
-            e.id == crystal_data::effect::StatusEffect::INSTANT_DAMAGE.id
-                || e.id == crystal_data::effect::StatusEffect::INSTANT_HEALTH.id
-        });
-        let event_id = if has_instant { 2007 } else { 2002 };
-
-        // Convert hit_pos to BlockPos
-        let block_pos = BlockPos(Vector3::new(
-            hit_pos.x.floor() as i32,
-            hit_pos.y.floor() as i32,
-            hit_pos.z.floor() as i32,
-        ));
-        world.broadcast_to_chunk(
-            to_chunk_pos(&Vector2::new(block_pos.0.x, block_pos.0.z)),
-            &CWorldEvent::new(event_id, block_pos, color, false),
-        );
-        // Vanilla `AbstractThrownPotion.onHit`: break sound 1053/1054 unless silent.
-        if !self.get_entity().is_silent() {
-            world.sync_world_event(
-                if has_instant {
-                    WorldEvent::SoundInstantPotionSplash
-                } else {
-                    WorldEvent::SoundSpellPotionSplash
-                },
-                block_pos,
-                0,
-            );
-        }
-
-        let search_box = self.get_entity().bounding_box.load().expand(4.0, 2.0, 4.0);
-        rehydrate_axolotls_around(&world, &stack, &search_box);
         let owner = self.thrown.owner.get(&world);
+        extinguish_fire_if_water_potion(&world, &hit, &stack, self, owner.as_deref());
         affect_entities_around(self, &world, &stack, owner.as_deref());
+        let search_box =
+            entity
+                .bounding_box
+                .load()
+                .expand(SPLASH_RANGE, SPLASH_HEIGHT, SPLASH_RANGE);
+        rehydrate_axolotls_around(&world, &stack, &search_box);
 
-        // If no effects, just splash (like water bottles)
-        if effects.is_empty() {
-            return;
+        let block_pos = entity.block_pos.load();
+        let effects = PotionContents::read_potion_effects(&stack);
+        if !effects.is_empty() {
+            self.on_hit_as_potion(&world, &hit, &stack, owner.as_deref(), &effects);
         }
 
-        let radius = 4.0f64;
-        let min = Vector3::new(hit_pos.x - radius, hit_pos.y - radius, hit_pos.z - radius);
-        let max = Vector3::new(hit_pos.x + radius, hit_pos.y + radius, hit_pos.z + radius);
-        let aabb = BoundingBox::new(min, max);
-
-        // Gather entity and player candidates
-        let mut candidates = world.get_entities_at_box(&aabb);
-        let players = world.get_players_at_box(&aabb);
-        for p in players {
-            candidates.push(p as Arc<dyn EntityBase>);
-        }
-
-        let mut affected: Vec<(Arc<dyn EntityBase>, f32)> = Vec::new();
-        for cand in candidates {
-            if cand.get_living_entity().is_some() {
-                let pos = cand.get_entity().pos.load();
-                let dx = pos.x - hit_pos.x;
-                let dy = pos.y - hit_pos.y;
-                let dz = pos.z - hit_pos.z;
-                let dist = (dx * dx + dy * dy + dz * dz).sqrt();
-                if dist <= radius {
-                    let scale = (1.0f32 - (dist as f32 / radius as f32)).max(0.0);
-                    affected.push((cand, scale));
+        let color = stack
+            .get_data_component::<PotionContentsImpl>()
+            .and_then(|contents| contents.custom_color)
+            .unwrap_or_else(|| {
+                let mut rgb = [0; 3];
+                let mut total_weight = 0;
+                for &(effect, _, amplifier, _, visible, _) in &effects {
+                    if visible {
+                        let weight = i32::from(amplifier) + 1;
+                        total_weight += weight;
+                        for (component, shift) in rgb.iter_mut().zip([16, 8, 0]) {
+                            *component += ((effect.color >> shift) & 0xff) * weight;
+                        }
+                    }
                 }
-            }
+                if total_weight == 0 {
+                    BASE_POTION_COLOR
+                } else {
+                    let [red, green, blue] = rgb.map(|component| component / total_weight);
+                    (0xff00_0000u32 as i32) | (red << 16) | (green << 8) | blue
+                }
+            });
+        let (particles, sound) = if base_potion(&stack).is_some_and(|potion| {
+            potion
+                .effects
+                .iter()
+                .any(|effect| effect.effect_type.instantaneous)
+        }) {
+            (
+                WorldEvent::ParticlesInstantPotionSplash,
+                WorldEvent::SoundInstantPotionSplash,
+            )
+        } else {
+            (
+                WorldEvent::ParticlesSpellPotionSplash,
+                WorldEvent::SoundSpellPotionSplash,
+            )
+        };
+        world.sync_world_event(particles, block_pos, color);
+        if !entity.is_silent() {
+            world.sync_world_event(sound, block_pos, 0);
         }
-
-        let affected_ids: Vec<i32> = affected
-            .iter()
-            .map(|(c, _)| c.get_entity().entity_id)
-            .collect();
-        if let Some(server) = world.server.upgrade() {
-            let mut event =
-                crate::plugin::api::events::entity::potion_splash::PotionSplashEvent::new(
-                    self.get_entity().entity_id,
-                    block_pos,
-                    stack.item.registry_key.to_string(),
-                    affected_ids,
-                );
-            event = server.plugin_manager.fire_blocking(&server, event);
-            if event.cancelled {
-                return;
-            }
-            affected.retain(|(c, _)| event.affected_entities.contains(&c.get_entity().entity_id));
-        }
-
-        let owner = self.thrown.owner.get(&world);
-        let effect_source: &dyn crate::entity::EntityBase = owner.as_deref().unwrap_or(self);
-        for (cand, scale) in affected {
-            if let Some(living) = cand.get_living_entity() {
-                crate::item::potion::PotionContents::apply_effects_to(
-                    living,
-                    effects.clone(),
-                    scale,
-                    crate::item::potion::PotionApplicationSource::Normal,
-                    Some(crate::entity::living::EffectSource {
-                        direct: self,
-                        owner: owner.as_deref(),
-                    }),
-                    Some(effect_source),
-                );
-            }
-        }
+        world.send_to_tracking_players_bedrock(
+            entity,
+            &SActorEvent {
+                target_runtime_id: (entity.entity_id as u64).into(),
+                event_id: ActorEventID::Death,
+                data: 0.into(),
+                fire_at_position: None,
+            },
+        );
     }
 }
 
 #[cfg(test)]
 mod tests {
     use std::sync::atomic::Ordering;
+
+    use crystal_util::math::vector3::Vector3;
 
     use crystal_data::{
         data_component::DataComponent, data_component_impl::PotionContentsImpl, entity::EntityType,

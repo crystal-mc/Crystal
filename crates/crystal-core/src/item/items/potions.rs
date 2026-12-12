@@ -179,9 +179,18 @@ impl ItemBehaviour for SplashPotionItem {
 
         splash
             .thrown
-            .set_velocity_from(pitch, yaw, ROLL, POWER, DIVERGENCE);
+            .shoot_from_rotation(player.get_entity(), pitch, yaw, ROLL, POWER, DIVERGENCE);
 
-        world.spawn_entity(Arc::new(splash));
+        let splash = Arc::new(splash);
+        if !world.spawn_entity(splash.clone()) {
+            return;
+        }
+        crate::entity::projectile::apply_on_projectile_spawned(
+            splash.get_entity(),
+            &stack,
+            None,
+            None,
+        );
 
         let item_id = stack.item.id;
         stack.decrement_unless_creative(player.gamemode.load(), 1);
@@ -248,7 +257,7 @@ impl ItemBehaviour for LingeringPotionItem {
         ling.set_item_stack(stack.copy_with_count(1));
 
         ling.thrown
-            .set_velocity_from(pitch, yaw, ROLL, POWER, DIVERGENCE);
+            .shoot_from_rotation(player.get_entity(), pitch, yaw, ROLL, POWER, DIVERGENCE);
 
         world.spawn_entity(Arc::new(ling));
 

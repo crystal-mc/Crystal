@@ -88,6 +88,19 @@ impl ThrownItemEntity {
         }
     }
 
+    pub fn shoot_from_rotation(
+        &self,
+        shooter: &Entity,
+        pitch: f32,
+        yaw: f32,
+        roll: f32,
+        speed: f32,
+        divergence: f32,
+    ) {
+        self.set_velocity_from(pitch, yaw, roll, speed, divergence);
+        add_shooter_movement(&self.entity, shooter);
+    }
+
     pub fn set_velocity_from(&self, pitch: f32, yaw: f32, roll: f32, speed: f32, divergence: f32) {
         let yaw_rad = yaw.to_radians();
         let pitch_rad = pitch.to_radians();
@@ -126,6 +139,16 @@ impl ThrownItemEntity {
             velocity.y.atan2(len) as f32 * 57.295_776,
         );
     }
+}
+
+fn add_shooter_movement(projectile: &Entity, shooter: &Entity) {
+    let mut movement = shooter.known_movement();
+    if shooter.on_ground.load(Ordering::Relaxed) {
+        movement.y = 0.0;
+    }
+    projectile
+        .velocity
+        .store(projectile.velocity.load() + movement);
 }
 
 impl ThrownItemEntity {

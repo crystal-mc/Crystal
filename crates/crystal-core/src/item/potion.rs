@@ -2,6 +2,8 @@ use crate::entity::living::{EffectSource, LivingEntity};
 use crystal_data::effect::StatusEffect;
 use crystal_data::item_stack::ItemStack;
 
+pub type PotionEffect = (&'static StatusEffect, i32, u8, bool, bool, bool);
+
 /// Utilities for reading potion contents from an `ItemStack` and applying effects.
 pub struct PotionContents;
 
@@ -35,9 +37,7 @@ impl PotionApplicationSource {
 impl PotionContents {
     /// Read effects from an `ItemStack`'s `PotionContents` data component.
     #[must_use]
-    pub fn read_potion_effects(
-        stack: &ItemStack,
-    ) -> Vec<(&'static StatusEffect, i32, u8, bool, bool, bool)> {
+    pub fn read_potion_effects(stack: &ItemStack) -> Vec<PotionEffect> {
         // Prefer generated potion id if present, otherwise use custom_effects
         if let Some(pc) =
             stack.get_data_component::<crystal_data::data_component_impl::PotionContentsImpl>()
@@ -133,7 +133,7 @@ impl PotionContents {
     /// Apply instant or duration effects to a target living entity.
     pub fn apply_effects_to(
         target: &LivingEntity,
-        effects: Vec<(&'static StatusEffect, i32, u8, bool, bool, bool)>,
+        effects: Vec<PotionEffect>,
         scale: f32,
         source: PotionApplicationSource,
         effect_source: Option<EffectSource<'_>>,

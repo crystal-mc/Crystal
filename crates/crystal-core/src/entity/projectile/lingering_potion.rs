@@ -194,7 +194,7 @@ impl EntityBase for LingeringPotionEntity {
         }
 
         // Spawn and configure an `AreaEffectCloud` entity
-        extinguish_fire_if_water_potion(&world, hit_pos, &stack);
+        extinguish_fire_if_water_potion(&world, &hit, &stack, self, owner.as_deref());
         if effects.is_empty() {
             return;
         }

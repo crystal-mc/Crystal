@@ -147,3 +147,36 @@ pub(super) async fn test_tipped_arrow_potion_decay(test: GameTestContext) -> Gam
         .then_succeed();
     Ok(())
 }
+
+pub(super) async fn test_splash_potion_hitboxes(test: GameTestContext) -> GameTestResult<()> {
+    test.set_dimensions(7, 7, 5).await?;
+    test.build_floor(7, 5, &Block::STONE).await?;
+
+    let impact = BlockPos::new(1, 3, 2);
+    let target = BlockPos::new(4, 1, 2);
+    test.set_block_default(&impact, &Block::STONE).await?;
+    test.execute_command(&target, "summon minecraft:cow ~ ~ ~ {NoAI:1b}")
+        .await?;
+    test.execute_command(
+        &impact,
+        r#"summon minecraft:splash_potion ~ ~1.5 ~ {Motion:[0.0d,-0.5d,0.0d],Item:{id:"minecraft:splash_potion",count:1,components:{"minecraft:potion_duration_scale":0.5f,"minecraft:potion_contents":{custom_effects:[{id:"minecraft:speed",duration:600},{id:"minecraft:weakness",duration:100}]}}}}"#,
+    )
+    .await?;
+
+    test.start_sequence()
+        .then_idle(3)
+        .then_execute(move |test| async move {
+            let speed = test.execute_command(
+                &target,
+                r#"execute if data entity @e[type=minecraft:cow,distance=..1,limit=1] active_effects[{id:"minecraft:speed"}]"#,
+            ).await?;
+            test.assert_true(speed == 1, "expected the cow's hitbox to catch the splash")?;
+            let unaffected = test.execute_command(
+                &target,
+                r#"execute if entity @e[type=minecraft:cow,distance=..1,limit=1,nbt=!{active_effects:[{id:"minecraft:weakness"}]}]"#,
+            ).await?;
+            test.assert_true(unaffected == 1, "expected weakness of 20 ticks or less to be skipped")
+        })
+        .then_succeed();
+    Ok(())
+}

@@ -199,6 +199,20 @@ impl BoundingBox {
         )
     }
 
+    /// Returns the squared distance between the closest points of two boxes.
+    #[must_use]
+    pub fn squared_distance_to(&self, other: &Self) -> f64 {
+        let gap = |min: f64, max: f64, other_min: f64, other_max: f64| {
+            (min - other_max).max(other_min - max).max(0.0)
+        };
+        Vector3::new(
+            gap(self.min.x, self.max.x, other.min.x, other.max.x),
+            gap(self.min.y, self.max.y, other.min.y, other.max.y),
+            gap(self.min.z, self.max.z, other.min.z, other.max.z),
+        )
+        .length_squared()
+    }
+
     #[must_use]
     pub fn subtract(&self, other: &Self) -> Vec<Self> {
         if !self.intersects(other) {

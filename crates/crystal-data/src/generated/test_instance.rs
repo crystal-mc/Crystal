@@ -582,6 +582,9 @@ pub fn get_test_instance_json(path: &str) -> Option<&'static str> {
         "crystal:snow_golem_snow_trail_support" => Some(include_str!(
             "../../../../assets/tests/datapacks/crystal-unit-test/data/crystal/test_instance/snow_golem_snow_trail_support.json"
         )),
+        "crystal:splash_potion_hitboxes" => Some(include_str!(
+            "../../../../assets/tests/datapacks/crystal-unit-test/data/crystal/test_instance/splash_potion_hitboxes.json"
+        )),
         "crystal:sponge_absorbs_multi_block_water_pool" => Some(include_str!(
             "../../../../assets/tests/datapacks/crystal-unit-test/data/crystal/test_instance/sponge_absorbs_multi_block_water_pool.json"
         )),
@@ -928,6 +931,7 @@ pub const fn all_test_instance_names() -> &'static [&'static str] {
         "crystal:snow_golem_pattern_spawns",
         "crystal:snow_golem_shearing_leash_and_snow_formation",
         "crystal:snow_golem_snow_trail_support",
+        "crystal:splash_potion_hitboxes",
         "crystal:sponge_absorbs_multi_block_water_pool",
         "crystal:sponge_absorbs_water",
         "crystal:sponge_does_not_absorb_lava",
