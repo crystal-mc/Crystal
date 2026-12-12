@@ -1,4 +1,4 @@
-use crate::entity::living::{EffectSource, LivingEntity};
+use crate::entity::living::{EffectSource, INFINITE_DURATION, LivingEntity};
 use crystal_data::effect::StatusEffect;
 use crystal_data::item_stack::ItemStack;
 
@@ -12,7 +12,6 @@ pub struct PotionContents;
 pub enum PotionApplicationSource {
     /// Normal application (drinking / splash)
     Normal,
-    /// `AreaEffectCloud` application (shorter durations and weaker instant potency)
     AreaEffectCloud,
     Arrow,
 }
@@ -20,16 +19,17 @@ pub enum PotionApplicationSource {
 impl PotionApplicationSource {
     const fn instant_scale(self, scale: f32) -> Option<f32> {
         match self {
-            Self::AreaEffectCloud => Some(scale * 0.5),
+            Self::AreaEffectCloud => Some(0.5),
             Self::Arrow => None,
             Self::Normal => Some(scale),
         }
     }
 
-    const fn duration_scale(self, scale: f32) -> f32 {
-        match self {
-            Self::AreaEffectCloud => scale * 0.25,
-            Self::Arrow | Self::Normal => scale,
+    fn scaled_duration(self, duration: i32, scale: f32) -> i32 {
+        if duration == INFINITE_DURATION || (self == Self::AreaEffectCloud && duration == 0) {
+            duration
+        } else {
+            ((duration as f32) * scale).max(1.0) as i32
         }
     }
 }
@@ -130,6 +130,35 @@ impl PotionContents {
         Vec::new()
     }
 
+    pub(crate) fn color(stack: &ItemStack, effects: &[PotionEffect]) -> i32 {
+        const BASE_POTION_COLOR: i32 = 0xff38_5dc6u32 as i32;
+
+        if let Some(color) = stack
+            .get_data_component::<crystal_data::data_component_impl::PotionContentsImpl>()
+            .and_then(|contents| contents.custom_color)
+        {
+            return color;
+        }
+
+        let mut rgb = [0; 3];
+        let mut total_weight = 0;
+        for &(effect, _, amplifier, _, visible, _) in effects {
+            if visible {
+                let weight = i32::from(amplifier) + 1;
+                total_weight += weight;
+                for (component, shift) in rgb.iter_mut().zip([16, 8, 0]) {
+                    *component += ((effect.color >> shift) & 0xff) * weight;
+                }
+            }
+        }
+        if total_weight == 0 {
+            BASE_POTION_COLOR
+        } else {
+            let [red, green, blue] = rgb.map(|component| component / total_weight);
+            (0xff00_0000u32 as i32) | (red << 16) | (green << 8) | blue
+        }
+    }
+
     /// Apply instant or duration effects to a target living entity.
     pub fn apply_effects_to(
         target: &LivingEntity,
@@ -148,18 +177,9 @@ impl PotionContents {
                 source.instant_scale(scale).map(f64::from),
                 effect_source,
             ) {
-                // Duration scaling
-                let duration_scale = source.duration_scale(scale);
-
-                // TODO: compare against `living::INFINITE_DURATION` instead of -1.
-                let dur = if duration == -1 {
-                    -1
-                } else {
-                    ((duration as f32) * duration_scale).max(1.0) as i32
-                };
                 let eff = crystal_data::potion::Effect {
                     effect_type,
-                    duration: dur,
+                    duration: source.scaled_duration(duration, scale),
                     amplifier,
                     ambient,
                     show_particles,
@@ -187,9 +207,8 @@ mod tests {
             .expect("tipped arrows should define a potion duration scale")
             .scale;
 
-        assert_eq!(PotionApplicationSource::Arrow.duration_scale(scale), 0.125);
         assert_eq!(
-            (160.0 * PotionApplicationSource::Arrow.duration_scale(scale)) as i32,
+            PotionApplicationSource::Arrow.scaled_duration(160, scale),
             20
         );
         assert_eq!(PotionApplicationSource::Arrow.instant_scale(scale), None);

@@ -38,7 +38,6 @@ const SPLASH_RANGE: f64 = 4.0;
 const SPLASH_HEIGHT: f64 = 2.0;
 const SPLASH_RANGE_SQ: f64 = SPLASH_RANGE * SPLASH_RANGE;
 const MIN_EFFECT_DURATION: i32 = 20;
-const BASE_POTION_COLOR: i32 = 0xff38_5dc6u32 as i32;
 
 pub struct SplashPotionEntity {
     pub thrown: ThrownItemEntity,
@@ -362,6 +361,24 @@ pub(crate) fn extinguish_fire_if_water_potion(
     }
 }
 
+pub(super) fn apply_water_potion_effects(
+    potion: &dyn EntityBase,
+    world: &Arc<World>,
+    hit: &ProjectileHit,
+    stack: &ItemStack,
+    owner: Option<&dyn EntityBase>,
+) {
+    extinguish_fire_if_water_potion(world, hit, stack, potion, owner);
+    affect_entities_around(potion, world, stack, owner);
+    let search_box =
+        potion
+            .get_entity()
+            .bounding_box
+            .load()
+            .expand(SPLASH_RANGE, SPLASH_HEIGHT, SPLASH_RANGE);
+    rehydrate_axolotls_around(world, stack, &search_box);
+}
+
 impl EntityBase for SplashPotionEntity {
     fn hurt_knockback_direction(&self, hurt: &Entity) -> Option<(f64, f64)> {
         super::knockback_away_from(self.get_entity(), hurt)
@@ -437,73 +454,54 @@ impl EntityBase for SplashPotionEntity {
             .clone();
 
         let owner = self.thrown.owner.get(&world);
-        extinguish_fire_if_water_potion(&world, &hit, &stack, self, owner.as_deref());
-        affect_entities_around(self, &world, &stack, owner.as_deref());
-        let search_box =
-            entity
-                .bounding_box
-                .load()
-                .expand(SPLASH_RANGE, SPLASH_HEIGHT, SPLASH_RANGE);
-        rehydrate_axolotls_around(&world, &stack, &search_box);
+        apply_water_potion_effects(self, &world, &hit, &stack, owner.as_deref());
 
-        let block_pos = entity.block_pos.load();
         let effects = PotionContents::read_potion_effects(&stack);
         if !effects.is_empty() {
             self.on_hit_as_potion(&world, &hit, &stack, owner.as_deref(), &effects);
         }
 
-        let color = stack
-            .get_data_component::<PotionContentsImpl>()
-            .and_then(|contents| contents.custom_color)
-            .unwrap_or_else(|| {
-                let mut rgb = [0; 3];
-                let mut total_weight = 0;
-                for &(effect, _, amplifier, _, visible, _) in &effects {
-                    if visible {
-                        let weight = i32::from(amplifier) + 1;
-                        total_weight += weight;
-                        for (component, shift) in rgb.iter_mut().zip([16, 8, 0]) {
-                            *component += ((effect.color >> shift) & 0xff) * weight;
-                        }
-                    }
-                }
-                if total_weight == 0 {
-                    BASE_POTION_COLOR
-                } else {
-                    let [red, green, blue] = rgb.map(|component| component / total_weight);
-                    (0xff00_0000u32 as i32) | (red << 16) | (green << 8) | blue
-                }
-            });
-        let (particles, sound) = if base_potion(&stack).is_some_and(|potion| {
-            potion
-                .effects
-                .iter()
-                .any(|effect| effect.effect_type.instantaneous)
-        }) {
-            (
-                WorldEvent::ParticlesInstantPotionSplash,
-                WorldEvent::SoundInstantPotionSplash,
-            )
-        } else {
-            (
-                WorldEvent::ParticlesSpellPotionSplash,
-                WorldEvent::SoundSpellPotionSplash,
-            )
-        };
-        world.sync_world_event(particles, block_pos, color);
-        if !entity.is_silent() {
-            world.sync_world_event(sound, block_pos, 0);
-        }
-        world.send_to_tracking_players_bedrock(
-            entity,
-            &SActorEvent {
-                target_runtime_id: (entity.entity_id as u64).into(),
-                event_id: ActorEventID::Death,
-                data: 0.into(),
-                fire_at_position: None,
-            },
-        );
+        play_potion_break(&world, entity, &stack, &effects);
     }
+}
+
+pub(super) fn play_potion_break(
+    world: &World,
+    entity: &Entity,
+    stack: &ItemStack,
+    effects: &[PotionEffect],
+) {
+    let block_pos = entity.block_pos.load();
+    let color = PotionContents::color(stack, effects);
+    let (particles, sound) = if base_potion(stack).is_some_and(|potion| {
+        potion
+            .effects
+            .iter()
+            .any(|effect| effect.effect_type.instantaneous)
+    }) {
+        (
+            WorldEvent::ParticlesInstantPotionSplash,
+            WorldEvent::SoundInstantPotionSplash,
+        )
+    } else {
+        (
+            WorldEvent::ParticlesSpellPotionSplash,
+            WorldEvent::SoundSpellPotionSplash,
+        )
+    };
+    world.sync_world_event(particles, block_pos, color);
+    if !entity.is_silent() {
+        world.sync_world_event(sound, block_pos, 0);
+    }
+    world.send_to_tracking_players_bedrock(
+        entity,
+        &SActorEvent {
+            target_runtime_id: (entity.entity_id as u64).into(),
+            event_id: ActorEventID::Death,
+            data: 0.into(),
+            fire_at_position: None,
+        },
+    );
 }
 
 #[cfg(test)]

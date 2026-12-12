@@ -1537,32 +1537,31 @@ impl LivingEntity {
     }
 
     // canBeAffected, with the mob overrides folded in
-    fn can_be_affected(&self, effect: &Effect) -> bool {
+    pub(crate) fn can_be_affected(&self, effect: &StatusEffect) -> bool {
         let entity_type = self.entity.entity_type;
         if (entity_type == &EntityType::WITHER_SKELETON || entity_type == &EntityType::WITHER)
-            && effect.effect_type == &StatusEffect::WITHER
+            && effect == &StatusEffect::WITHER
         {
             return false;
         }
-        if entity_type == &EntityType::PARCHED && effect.effect_type == &StatusEffect::WEAKNESS {
+        if entity_type == &EntityType::PARCHED && effect == &StatusEffect::WEAKNESS {
             return false;
         }
         if (entity_type == &EntityType::NAUTILUS
             || entity_type == &EntityType::ZOMBIE_NAUTILUS
             || entity_type == &EntityType::SPIDER
             || entity_type == &EntityType::CAVE_SPIDER)
-            && effect.effect_type == &StatusEffect::POISON
+            && effect == &StatusEffect::POISON
         {
             return false;
         }
 
         if entity_type.has_tag(&tag::EntityType::MINECRAFT_IMMUNE_TO_INFESTED) {
-            effect.effect_type != &StatusEffect::INFESTED
+            effect != &StatusEffect::INFESTED
         } else if entity_type.has_tag(&tag::EntityType::MINECRAFT_IMMUNE_TO_OOZING) {
-            effect.effect_type != &StatusEffect::OOZING
+            effect != &StatusEffect::OOZING
         } else if entity_type.has_tag(&tag::EntityType::MINECRAFT_IGNORES_POISON_AND_REGEN) {
-            effect.effect_type != &StatusEffect::REGENERATION
-                && effect.effect_type != &StatusEffect::POISON
+            effect != &StatusEffect::REGENERATION && effect != &StatusEffect::POISON
         } else {
             true
         }
@@ -1573,7 +1572,7 @@ impl LivingEntity {
     }
 
     pub fn add_effect_with_source(&self, effect: Effect, source: Option<&dyn EntityBase>) -> bool {
-        if !self.can_be_affected(&effect) {
+        if !self.can_be_affected(effect.effect_type) {
             return false;
         }
 

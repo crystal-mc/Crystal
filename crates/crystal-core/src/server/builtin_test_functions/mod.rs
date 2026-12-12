@@ -127,6 +127,7 @@ pub fn ensure_builtin_test_functions_registered() {
         register_test_function("crystal:target_block_projectile_hit", target_and_projectiles::test_target_block_projectile_hit);
         register_test_function("crystal:arrow_falls_onto_block_below", target_and_projectiles::test_arrow_falls_onto_block_below);
         register_test_function("crystal:splash_potion_hitboxes", target_and_projectiles::test_splash_potion_hitboxes);
+        register_test_function("crystal:lingering_potion_cloud", target_and_projectiles::test_lingering_potion_cloud);
         register_test_function("crystal:tipped_arrow_potion_decay", target_and_projectiles::test_tipped_arrow_potion_decay);
         register_test_function("crystal:copper_bulb_toggles_and_comparator", redstone_lamps_and_bulbs::test_copper_bulb_toggles_and_comparator);
         register_test_function("crystal:redstone_lamp_delayed_off", redstone_lamps_and_bulbs::test_redstone_lamp_delayed_off);

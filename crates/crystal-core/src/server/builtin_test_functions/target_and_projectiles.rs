@@ -180,3 +180,58 @@ pub(super) async fn test_splash_potion_hitboxes(test: GameTestContext) -> GameTe
         .then_succeed();
     Ok(())
 }
+
+pub(super) async fn test_lingering_potion_cloud(test: GameTestContext) -> GameTestResult<()> {
+    test.set_dimensions(9, 5, 9).await?;
+    test.build_floor(9, 9, &Block::STONE).await?;
+
+    let impact = BlockPos::new(4, 1, 4);
+    for (pos, tag) in [
+        (BlockPos::new(3, 1, 4), "cloud_near"),
+        (BlockPos::new(6, 1, 4), "cloud_edge"),
+        (BlockPos::new(4, 2, 5), "cloud_above"),
+    ] {
+        test.execute_command(
+            &pos,
+            &format!(r#"summon minecraft:cow ~ ~ ~ {{NoAI:1b,NoGravity:1b,Tags:["{tag}"]}}"#),
+        )
+        .await?;
+    }
+    test.execute_command(
+        &impact,
+        r#"summon minecraft:lingering_potion ~ ~1 ~ {Motion:[0.0d,-0.5d,0.0d],Item:{id:"minecraft:lingering_potion",count:1,components:{"minecraft:potion_duration_scale":0.5f,"minecraft:potion_contents":{custom_effects:[{id:"minecraft:speed",duration:200}]}}}}"#,
+    )
+    .await?;
+
+    test.start_sequence()
+        .then_idle(7)
+        .then_execute(move |test| async move {
+            let cloud = test.execute_command(
+                &impact,
+                "execute if entity @e[type=minecraft:area_effect_cloud,distance=..1]",
+            ).await?;
+            test.assert_true(cloud == 1, "expected an effect cloud after the bottle broke")?;
+            let unaffected = test.execute_command(
+                &impact,
+                r#"execute unless entity @e[type=minecraft:cow,distance=..3,nbt={active_effects:[{id:"minecraft:speed"}]}]"#,
+            ).await?;
+            test.assert_true(unaffected == 1, "the cloud must wait before applying effects")
+        })
+        .then_idle(23)
+        .then_execute(move |test| async move {
+            for tag in ["cloud_near", "cloud_edge"] {
+                let affected = test.execute_command(
+                    &impact,
+                    &format!(r#"execute if entity @e[type=minecraft:cow,tag={tag},distance=..3,nbt={{active_effects:[{{id:"minecraft:speed"}}]}}]"#),
+                ).await?;
+                test.assert_true(affected == 1, format!("expected a lasting effect on {tag}"))?;
+            }
+            let above = test.execute_command(
+                &impact,
+                r#"execute if entity @e[type=minecraft:cow,tag=cloud_above,distance=..3,nbt=!{active_effects:[{id:"minecraft:speed"}]}]"#,
+            ).await?;
+            test.assert_true(above == 1, "the cloud must miss the cow above its hitbox")
+        })
+        .then_succeed();
+    Ok(())
+}

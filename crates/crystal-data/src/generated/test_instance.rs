@@ -351,6 +351,9 @@ pub fn get_test_instance_json(path: &str) -> Option<&'static str> {
         "crystal:light_weighted_pressure_plate_counts_entities" => Some(include_str!(
             "../../../../assets/tests/datapacks/crystal-unit-test/data/crystal/test_instance/light_weighted_pressure_plate_counts_entities.json"
         )),
+        "crystal:lingering_potion_cloud" => Some(include_str!(
+            "../../../../assets/tests/datapacks/crystal-unit-test/data/crystal/test_instance/lingering_potion_cloud.json"
+        )),
         "crystal:list_counts_visible_simulated_players" => Some(include_str!(
             "../../../../assets/tests/datapacks/crystal-unit-test/data/crystal/test_instance/list_counts_visible_simulated_players.json"
         )),
@@ -854,6 +857,7 @@ pub const fn all_test_instance_names() -> &'static [&'static str] {
         "crystal:lever_toggles_power",
         "crystal:lever_wall_and_ceiling_orientations",
         "crystal:light_weighted_pressure_plate_counts_entities",
+        "crystal:lingering_potion_cloud",
         "crystal:list_counts_visible_simulated_players",
         "crystal:loot_entity_context_and_nested_tables",
         "crystal:minecart_carries_chest_boat_to_hopper",

@@ -1,22 +1,21 @@
-use crate::entity::projectile::owner::ProjectileOwner;
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 
-use crate::entity::projectile::splash_potion::{
-    affect_entities_around, extinguish_fire_if_water_potion, rehydrate_axolotls_around,
+use crystal_data::{entity::EntityType, item::Item, item_stack::ItemStack};
+use crystal_nbt::compound::NbtCompound;
+use crystal_protocol::codec::item_stack_seralizer::ItemStackSerializer;
+
+use super::{
+    ProjectileHit, ThrownItemEntity,
+    owner::ProjectileOwner,
+    splash_potion::{apply_water_potion_effects, play_potion_break},
 };
 use crate::{
-    entity::{Entity, EntityBase, projectile::ThrownItemEntity},
+    entity::{Entity, EntityBase, area_effect_cloud::AreaEffectCloudEntity},
+    item::potion::{PotionContents, PotionEffect},
+    plugin::api::events::entity::lingering_potion_splash::LingeringPotionSplashEvent,
     server::Server,
+    world::World,
 };
-use crystal_data::entity::EntityStatus;
-use crystal_data::item_stack::ItemStack;
-use crystal_data::world::WorldEvent;
-use crystal_protocol::bedrock::server::actor_event::ActorEventID;
-use crystal_protocol::java::client::play::CWorldEvent;
-use crystal_util::math::position::BlockPos;
-use crystal_util::math::vector2::{Vector2, to_chunk_pos};
-use crystal_util::math::vector3::Vector3;
-use uuid::Uuid;
 
 const GRAVITY: f64 = 0.05;
 
@@ -27,7 +26,6 @@ pub struct LingeringPotionEntity {
 
 impl LingeringPotionEntity {
     pub fn new(entity: Entity) -> Self {
-        entity.set_velocity(Vector3::new(0.0, 0.1, 0.0));
         let thrown = ThrownItemEntity {
             entity,
             owner: ProjectileOwner::none(),
@@ -36,22 +34,15 @@ impl LingeringPotionEntity {
 
         Self {
             thrown,
-            item_stack: RwLock::new(ItemStack::new(
-                1,
-                &crystal_data::item::Item::LINGERING_POTION,
-            )),
+            item_stack: RwLock::new(ItemStack::new(1, &Item::LINGERING_POTION)),
         }
     }
 
     pub fn new_shot(entity: Entity, shooter: &Entity) -> Self {
         let thrown = ThrownItemEntity::new(entity, shooter, GRAVITY);
-        thrown.entity.set_velocity(Vector3::new(0.0, 0.1, 0.0));
         Self {
             thrown,
-            item_stack: RwLock::new(ItemStack::new(
-                1,
-                &crystal_data::item::Item::LINGERING_POTION,
-            )),
+            item_stack: RwLock::new(ItemStack::new(1, &Item::LINGERING_POTION)),
         }
     }
 
@@ -61,6 +52,41 @@ impl LingeringPotionEntity {
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         *write = item_stack;
+    }
+
+    fn on_hit_as_potion(
+        &self,
+        world: &Arc<World>,
+        hit: &ProjectileHit,
+        stack: &ItemStack,
+        effects: &[PotionEffect],
+        owner: Option<&dyn EntityBase>,
+    ) {
+        let block_pos = self.get_entity().block_pos.load();
+        if world.cancelled_by_plugin(|| {
+            LingeringPotionSplashEvent::new(
+                self.get_entity().entity_id,
+                block_pos,
+                stack.item.registry_key.to_string(),
+            )
+        }) {
+            return;
+        }
+
+        let cloud_pos = match hit {
+            ProjectileHit::Entity { entity, .. } => entity.get_entity().pos.load(),
+            ProjectileHit::Block { .. } => self.get_entity().pos.load(),
+        };
+        let cloud_entity = Entity::new(world.clone(), cloud_pos, &EntityType::AREA_EFFECT_CLOUD);
+        let cloud = AreaEffectCloudEntity::create_lingering(
+            cloud_entity,
+            stack.clone(),
+            effects.to_vec(),
+            owner
+                .and_then(EntityBase::get_living_entity)
+                .map(|living| &living.entity),
+        );
+        world.spawn_entity(cloud);
     }
 }
 
@@ -80,11 +106,37 @@ impl EntityBase for LingeringPotionEntity {
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
-        // Sync the item stack so the client renders the correct potion type
         entity.set_synced_data(
             crystal_data::tracked_data::lingering_potion::ITEM_STACK,
-            crystal_protocol::codec::item_stack_seralizer::ItemStackSerializer::from(stack.clone()),
+            ItemStackSerializer::from(stack.clone()),
         );
+    }
+
+    fn write_custom_nbt(&self, nbt: &mut NbtCompound) {
+        let stack = self
+            .item_stack
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(item) = stack.to_nbt() {
+            nbt.put_compound("Item", item);
+        }
+    }
+
+    fn read_custom_nbt(&self, nbt: &NbtCompound) {
+        if let Some(stack) = nbt
+            .get_compound("Item")
+            .and_then(ItemStack::read_item_stack)
+        {
+            self.set_item_stack(stack.copy_with_count(1));
+            self.init_data_tracker();
+        }
+    }
+
+    fn remove_custom_nbt(&self, removed: &[Box<str>]) {
+        if removed.iter().any(|key| key.as_ref() == "Item") {
+            self.set_item_stack(ItemStack::new(1, &Item::LINGERING_POTION));
+            self.init_data_tracker();
+        }
     }
 
     fn tick(&self, caller: &dyn EntityBase, server: &Server) {
@@ -102,142 +154,21 @@ impl EntityBase for LingeringPotionEntity {
         self
     }
 
-    #[allow(clippy::too_many_lines)]
-    fn on_hit(&self, hit: crate::entity::projectile::ProjectileHit) {
-        let world = self.get_entity().world.load();
-        let hit_pos = hit.hit_pos();
-
-        // Read stored item stack and compute potion effects
+    fn on_hit(&self, hit: ProjectileHit) {
+        let entity = self.get_entity();
+        let world = entity.world.load();
         let stack = self
             .item_stack
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
-
-        // Play impact particles
-        world.send_entity_status(self.get_entity(), EntityStatus::Death, ActorEventID::Death);
-
-        let effects = crate::item::potion::PotionContents::read_potion_effects(&stack);
-
         let owner = self.thrown.owner.get(&world);
-        affect_entities_around(self, &world, &stack, owner.as_deref());
-        let search_box = self.get_entity().bounding_box.load().expand(4.0, 2.0, 4.0);
-        rehydrate_axolotls_around(&world, &stack, &search_box);
+        apply_water_potion_effects(self, &world, &hit, &stack, owner.as_deref());
 
-        // Play splash/break particles & sound. Vanilla broadcasts these even for
-        // effect-less potions; only the cloud is skipped.
-        let mut color = 0x385dc6; // default water-like color
-        if let Some(pc) =
-            stack.get_data_component::<crystal_data::data_component_impl::PotionContentsImpl>()
-        {
-            if let Some(c) = pc.custom_color {
-                color = c;
-            } else if !effects.is_empty() {
-                let mut r_sum = 0.0;
-                let mut g_sum = 0.0;
-                let mut b_sum = 0.0;
-                let count = effects.len() as f32;
-                for (eff, _, _, _, _, _) in &effects {
-                    let c = eff.color;
-                    r_sum += ((c >> 16) & 0xFF) as f32;
-                    g_sum += ((c >> 8) & 0xFF) as f32;
-                    b_sum += (c & 0xFF) as f32;
-                }
-                let r = (r_sum / count) as i32;
-                let g = (g_sum / count) as i32;
-                let b = (b_sum / count) as i32;
-                color = (r << 16) | (g << 8) | b;
-            }
-        } else if !effects.is_empty() {
-            let mut r_sum = 0.0;
-            let mut g_sum = 0.0;
-            let mut b_sum = 0.0;
-            let count = effects.len() as f32;
-            for (eff, _, _, _, _, _) in &effects {
-                let c = eff.color;
-                r_sum += ((c >> 16) & 0xFF) as f32;
-                g_sum += ((c >> 8) & 0xFF) as f32;
-                b_sum += (c & 0xFF) as f32;
-            }
-            let r = (r_sum / count) as i32;
-            let g = (g_sum / count) as i32;
-            let b = (b_sum / count) as i32;
-            color = (r << 16) | (g << 8) | b;
+        let effects = PotionContents::read_potion_effects(&stack);
+        if !effects.is_empty() {
+            self.on_hit_as_potion(&world, &hit, &stack, &effects, owner.as_deref());
         }
-
-        let has_instant = effects.iter().any(|(e, _, _, _, _, _)| {
-            e.id == crystal_data::effect::StatusEffect::INSTANT_DAMAGE.id
-                || e.id == crystal_data::effect::StatusEffect::INSTANT_HEALTH.id
-        });
-        let event_id = if has_instant { 2007 } else { 2002 };
-        let block_pos = BlockPos(Vector3::new(
-            hit_pos.x.floor() as i32,
-            hit_pos.y.floor() as i32,
-            hit_pos.z.floor() as i32,
-        ));
-        let chunk_pos = to_chunk_pos(&Vector2::new(block_pos.0.x, block_pos.0.z));
-        world.broadcast_to_chunk(
-            chunk_pos,
-            &CWorldEvent::new(event_id, block_pos, color, false),
-        );
-        // Vanilla `AbstractThrownPotion.onHit`: break sound 1053/1054 unless silent.
-        if !self.get_entity().is_silent() {
-            world.sync_world_event(
-                if has_instant {
-                    WorldEvent::SoundInstantPotionSplash
-                } else {
-                    WorldEvent::SoundSpellPotionSplash
-                },
-                block_pos,
-                0,
-            );
-        }
-
-        // Spawn and configure an `AreaEffectCloud` entity
-        extinguish_fire_if_water_potion(&world, &hit, &stack, self, owner.as_deref());
-        if effects.is_empty() {
-            return;
-        }
-
-        if let Some(server) = world.server.upgrade() {
-            let mut event = crate::plugin::api::events::entity::lingering_potion_splash::LingeringPotionSplashEvent::new(
-                self.get_entity().entity_id,
-                block_pos,
-                stack.item.registry_key.to_string(),
-            );
-            event = server.plugin_manager.fire_blocking(&server, event);
-            if event.cancelled {
-                return;
-            }
-        }
-
-        // Vanilla `ThrownLingeringPotion.onHitAsPotion`: cloud at the hit entity's
-        // position on an entity hit, else at the projectile; owner is the thrower.
-        let cloud_pos = match &hit {
-            crate::entity::projectile::ProjectileHit::Entity { entity, .. } => {
-                entity.get_entity().pos.load()
-            }
-            crate::entity::projectile::ProjectileHit::Block { .. } => self.get_entity().pos.load(),
-        };
-        let cloud_entity = crate::entity::Entity::from_uuid(
-            Uuid::new_v4(),
-            world.clone(),
-            cloud_pos,
-            &crystal_data::entity::EntityType::AREA_EFFECT_CLOUD,
-        );
-        let cloud = crate::entity::area_effect_cloud::AreaEffectCloudEntity::create(
-            cloud_entity,
-            stack,
-            effects,
-            600,
-            3.0,
-            20,
-            10,
-            -0.5,
-            0,
-            owner.as_deref().map(<dyn EntityBase>::get_entity),
-        );
-
-        world.spawn_entity(cloud);
+        play_potion_break(&world, entity, &stack, &effects);
     }
 }

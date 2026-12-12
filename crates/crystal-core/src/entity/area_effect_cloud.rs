@@ -1,16 +1,21 @@
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError, atomic::Ordering::Relaxed};
+
+use crystal_data::{
+    data_component_impl::PotionDurationScaleImpl, effect::StatusEffect, entity::EntityType,
+    item::Item, item_stack::ItemStack, tracked_data::area_effect_cloud,
+};
 
 use crate::{
-    entity::{Entity, EntityBase, projectile::owner::EntityReference},
+    entity::{
+        Entity, EntityBase,
+        living::{EffectSource, INFINITE_DURATION},
+        projectile::owner::EntityReference,
+    },
+    item::potion::{PotionApplicationSource, PotionContents, PotionEffect},
+    plugin::api::events::entity::area_effect_cloud_apply::AreaEffectCloudApplyEvent,
     server::Server,
 };
-use crystal_data::effect::StatusEffect;
-use crystal_util::math::boundingbox::BoundingBox;
-use crystal_util::math::vector3::Vector3;
-
-type EffectEntry = (&'static StatusEffect, i32, u8, bool, bool, bool);
-use crystal_data::item_stack::ItemStack;
 
 #[derive(Clone)]
 struct ParticleMeta {
@@ -36,13 +41,12 @@ pub struct AreaEffectCloudEntity {
     /// Stored potion item stack (may be empty) to read effects from.
     pub item_stack: Mutex<ItemStack>,
     /// Active potion effects as tuples: (`StatusEffect`, `duration_ticks`, `amplifier`, `ambient`, `show_particles`, `show_icon`)
-    pub effects: Mutex<Vec<EffectEntry>>,
+    pub effects: Mutex<Vec<PotionEffect>>,
     pub radius: Mutex<f32>,
     pub duration: Mutex<i32>,
-    pub age: Mutex<i32>,
     /// ticks between reapplications to the same entity
     pub reapplication_delay: Mutex<i32>,
-    /// map of `entity_id` -> ticks remaining until that entity can be affected again
+    /// Earliest cloud age at which each entity can be affected again.
     pub reapplication_map: Mutex<HashMap<i32, i32>>,
     /// linear radius change per tick
     pub radius_on_tick: Mutex<f32>,
@@ -59,7 +63,12 @@ impl AreaEffectCloudEntity {
     pub const DRAGON_BREATH_RADIUS: f32 = 3.0;
     pub const DRAGON_BREATH_END_RADIUS: f32 = 7.0;
     pub const DRAGON_BREATH_DURATION: i32 = 600;
+    const TIME_BETWEEN_APPLICATIONS: i32 = 5;
     const MAX_RADIUS: f32 = 32.0;
+    const DEFAULT_RADIUS: f32 = 3.0;
+    const DEFAULT_LINGERING_DURATION: i32 = 600;
+    const DEFAULT_WAIT_TIME: i32 = 20;
+    const DEFAULT_REAPPLICATION_DELAY: i32 = 20;
     const MINIMAL_RADIUS: f32 = 0.5;
 
     #[allow(clippy::new_ret_no_self)]
@@ -71,15 +80,16 @@ impl AreaEffectCloudEntity {
             entity,
             item_stack: Mutex::new(ItemStack::new(0, &crystal_data::item::Item::GLASS_BOTTLE)),
             effects: Mutex::new(Vec::new()),
-            radius: Mutex::new(3.0),
-            duration: Mutex::new(600), // default for lingering potions
-            age: Mutex::new(0),
-            reapplication_delay: Mutex::new(20),
+            radius: Mutex::new(Self::DEFAULT_RADIUS),
+            duration: Mutex::new(Self::DEFAULT_LINGERING_DURATION),
+            reapplication_delay: Mutex::new(Self::DEFAULT_REAPPLICATION_DELAY),
             reapplication_map: Mutex::new(HashMap::new()),
-            radius_on_tick: Mutex::new(-3.0 / 600.0), // default for lingering potions
+            radius_on_tick: Mutex::new(
+                -Self::DEFAULT_RADIUS / Self::DEFAULT_LINGERING_DURATION as f32,
+            ),
             radius_on_use: Mutex::new(0.0),
             duration_on_use: Mutex::new(0),
-            wait_time: Mutex::new(20),
+            wait_time: Mutex::new(Self::DEFAULT_WAIT_TIME),
             owner: EntityReference::none(),
         };
 
@@ -90,7 +100,7 @@ impl AreaEffectCloudEntity {
     pub fn create(
         entity: Entity,
         item_stack: ItemStack,
-        effects_in: Vec<EffectEntry>,
+        effects_in: Vec<PotionEffect>,
         duration_in: i32,
         radius_in: f32,
         reapplication_delay_in: i32,
@@ -108,7 +118,6 @@ impl AreaEffectCloudEntity {
             effects: Mutex::new(effects_in),
             radius: Mutex::new(radius_in),
             duration: Mutex::new(duration_in),
-            age: Mutex::new(0),
             reapplication_delay: Mutex::new(reapplication_delay_in),
             reapplication_map: Mutex::new(HashMap::new()),
             radius_on_tick: Mutex::new(-radius_in / (duration_in as f32).max(1.0)),
@@ -119,6 +128,179 @@ impl AreaEffectCloudEntity {
         };
 
         Arc::new(cloud)
+    }
+
+    pub fn create_lingering(
+        entity: Entity,
+        stack: ItemStack,
+        effects: Vec<PotionEffect>,
+        owner: Option<&Entity>,
+    ) -> Arc<dyn EntityBase> {
+        Self::create(
+            entity,
+            stack,
+            effects,
+            Self::DEFAULT_LINGERING_DURATION,
+            Self::DEFAULT_RADIUS,
+            Self::DEFAULT_REAPPLICATION_DELAY,
+            10,
+            -0.5,
+            0,
+            owner,
+        )
+    }
+
+    pub fn set_radius(&self, radius: f32) {
+        let radius = radius.clamp(0.0, Self::MAX_RADIUS);
+        *self.radius.lock().unwrap_or_else(PoisonError::into_inner) = radius;
+        self.update_radius(radius);
+    }
+
+    fn update_radius(&self, radius: f32) {
+        let mut dimensions = Entity::type_dimensions(self.entity.entity_type);
+        dimensions.width = radius * 2.0;
+        self.entity.set_default_dimensions(dimensions);
+        self.entity
+            .set_synced_data(area_effect_cloud::RADIUS, radius);
+    }
+
+    fn apply_effects(&self, age: i32, mut radius: f32) {
+        let mut victims = self
+            .reapplication_map
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        victims.retain(|_, next_application| age < *next_application);
+
+        let effects = self
+            .effects
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        if effects.is_empty() {
+            victims.clear();
+            return;
+        }
+
+        let targets = self.affected_entities(&victims, &effects, radius);
+        drop(victims);
+        let Some(mut targets) = targets else {
+            return;
+        };
+        let world = self.entity.world.load();
+        if let Some(event) = world.plugin_event(|| {
+            AreaEffectCloudApplyEvent::new(
+                self.entity.entity_id,
+                targets
+                    .iter()
+                    .map(|target| target.get_entity().entity_id)
+                    .collect(),
+            )
+        }) {
+            if event.cancelled {
+                return;
+            }
+            targets.retain(|target| {
+                event
+                    .affected_entities
+                    .contains(&target.get_entity().entity_id)
+            });
+        }
+
+        let duration_scale = self
+            .item_stack
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get_data_component::<PotionDurationScaleImpl>()
+            .map_or(1.0, |scale| scale.scale);
+        let owner = self.get_owner_entity();
+        let delay = *self
+            .reapplication_delay
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let radius_on_use = *self
+            .radius_on_use
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let duration_on_use = *self
+            .duration_on_use
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        for target in targets {
+            let Some(living) = target.get_living_entity() else {
+                continue;
+            };
+            self.reapplication_map
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(target.get_entity().entity_id, age + delay);
+
+            PotionContents::apply_effects_to(
+                living,
+                effects.clone(),
+                duration_scale,
+                PotionApplicationSource::AreaEffectCloud,
+                Some(EffectSource {
+                    direct: self,
+                    owner: owner.as_deref(),
+                }),
+                Some(self),
+            );
+
+            // Paper selects all targets before applying any radius changes.
+            if radius_on_use != 0.0 {
+                radius += radius_on_use;
+                if radius < Self::MINIMAL_RADIUS {
+                    self.entity.remove();
+                    return;
+                }
+                self.set_radius(radius);
+            }
+
+            if duration_on_use != 0 {
+                let mut duration = self.duration.lock().unwrap_or_else(PoisonError::into_inner);
+                if *duration != INFINITE_DURATION {
+                    *duration += duration_on_use;
+                    if *duration <= 0 {
+                        self.entity.remove();
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    fn affected_entities(
+        &self,
+        victims: &HashMap<i32, i32>,
+        effects: &[PotionEffect],
+        radius: f32,
+    ) -> Option<Vec<Arc<dyn EntityBase>>> {
+        let world = self.entity.world.load();
+        let pos = self.entity.pos.load();
+        let mut has_living_entities = false;
+        let mut targets = Vec::new();
+        for candidate in world.get_all_at_box(&self.entity.bounding_box.load()) {
+            let Some(living) = candidate.get_living_entity() else {
+                continue;
+            };
+            has_living_entities = true;
+            let entity = candidate.get_entity();
+            let target_pos = entity.pos.load();
+            let dx = target_pos.x - pos.x;
+            let dz = target_pos.z - pos.z;
+            if !victims.contains_key(&entity.entity_id)
+                && entity.entity_type != &EntityType::ARMOR_STAND
+                && living.is_alive()
+                && effects
+                    .iter()
+                    .any(|&(effect, ..)| living.can_be_affected(effect))
+                && dx * dx + dz * dz <= f64::from(radius * radius)
+            {
+                targets.push(candidate);
+            }
+        }
+
+        has_living_entities.then_some(targets)
     }
 
     /// Creates a Dragon's Breath cloud matching `DragonFireball.onHit`:
@@ -142,13 +324,12 @@ impl AreaEffectCloudEntity {
             )]),
             radius: Mutex::new(Self::DRAGON_BREATH_RADIUS),
             duration: Mutex::new(Self::DRAGON_BREATH_DURATION),
-            age: Mutex::new(0),
-            reapplication_delay: Mutex::new(20),
+            reapplication_delay: Mutex::new(Self::DEFAULT_REAPPLICATION_DELAY),
             reapplication_map: Mutex::new(HashMap::new()),
             radius_on_tick: Mutex::new(radius_per_tick),
             radius_on_use: Mutex::new(0.0),
             duration_on_use: Mutex::new(0),
-            wait_time: Mutex::new(20),
+            wait_time: Mutex::new(Self::DEFAULT_WAIT_TIME),
             owner: EntityReference::new(owner),
         })
     }
@@ -156,354 +337,82 @@ impl AreaEffectCloudEntity {
 
 impl EntityBase for AreaEffectCloudEntity {
     fn init_data_tracker(&self) {
-        // Send initial radius and particle (color) so clients render correctly
-        let radius = *self
-            .radius
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-
-        // Compute particle color
+        let radius = *self.radius.lock().unwrap_or_else(PoisonError::into_inner);
+        self.update_radius(radius);
         let stack = self
             .item_stack
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
-        let effects = self
-            .effects
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
-
-        // Use ARGB format
-        let mut color: i32 = (0xFFi32 << 24) | 0x385dc6; // default water-like color
-
-        if let Some(pc) =
-            stack.get_data_component::<crystal_data::data_component_impl::PotionContentsImpl>()
-        {
-            if let Some(c) = pc.custom_color {
-                color = c | (0xFFi32 << 24);
-            } else if !effects.is_empty() {
-                let mut r_sum = 0.0f32;
-                let mut g_sum = 0.0f32;
-                let mut b_sum = 0.0f32;
-                let count = effects.len() as f32;
-                for (eff, _, _, _, _, _) in &effects {
-                    let c = eff.color;
-                    r_sum += ((c >> 16) & 0xFF) as f32;
-                    g_sum += ((c >> 8) & 0xFF) as f32;
-                    b_sum += (c & 0xFF) as f32;
-                }
-                let r = (r_sum / count) as i32;
-                let g = (g_sum / count) as i32;
-                let b = (b_sum / count) as i32;
-                color = (0xFFi32 << 24) | (r << 16) | (g << 8) | b;
-            }
-        } else if !effects.is_empty() {
-            let mut r_sum = 0.0f32;
-            let mut g_sum = 0.0f32;
-            let mut b_sum = 0.0f32;
-            let count = effects.len() as f32;
-            for (eff, _, _, _, _, _) in &effects {
-                let c = eff.color;
-                r_sum += ((c >> 16) & 0xFF) as f32;
-                g_sum += ((c >> 8) & 0xFF) as f32;
-                b_sum += (c & 0xFF) as f32;
-            }
-            let r = (r_sum / count) as i32;
-            let g = (g_sum / count) as i32;
-            let b = (b_sum / count) as i32;
-            color = (0xFFi32 << 24) | (r << 16) | (g << 8) | b;
-        }
-
-        let meta = if stack.item.id == crystal_data::item::Item::DRAGON_BREATH.id {
-            ParticleMeta {
-                particle_id: crystal_protocol::codec::var_int::VarInt(
-                    crystal_data::particle::Particle::DragonBreath as i32,
-                ),
-                data: Box::new(1.0f32.to_be_bytes()),
-            }
+            .unwrap_or_else(PoisonError::into_inner);
+        let effects = self.effects.lock().unwrap_or_else(PoisonError::into_inner);
+        let (particle, data) = if stack.item.id == Item::DRAGON_BREATH.id {
+            (
+                crystal_data::particle::Particle::DragonBreath,
+                1.0f32.to_be_bytes(),
+            )
         } else {
-            // Build raw particle option bytes for ENTITY_EFFECT
-            let data_bytes = color.to_be_bytes();
-            ParticleMeta {
-                particle_id: crystal_protocol::codec::var_int::VarInt(
-                    crystal_data::particle::Particle::EntityEffect as i32,
-                ),
-                data: Box::new(data_bytes),
-            }
+            let color = PotionContents::color(&stack, &effects) | (0xff00_0000u32 as i32);
+            (
+                crystal_data::particle::Particle::EntityEffect,
+                color.to_be_bytes(),
+            )
         };
-
         self.entity.set_synced_data(
-            crystal_data::tracked_data::area_effect_cloud::PARTICLE,
-            meta,
+            area_effect_cloud::PARTICLE,
+            ParticleMeta {
+                particle_id: crystal_protocol::codec::var_int::VarInt(particle as i32),
+                data: Box::new(data),
+            },
         );
 
-        self.entity.set_synced_data(
-            crystal_data::tracked_data::area_effect_cloud::RADIUS,
-            radius,
-        );
-
-        // Initial waiting flag
         let wait_time = *self
             .wait_time
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let is_waiting = 0 < wait_time;
+            .unwrap_or_else(PoisonError::into_inner);
         self.entity.set_synced_data(
-            crystal_data::tracked_data::area_effect_cloud::WAITING,
-            is_waiting,
+            area_effect_cloud::WAITING,
+            self.entity.tick_count.load(Relaxed) < wait_time,
         );
     }
 
-    #[allow(clippy::too_many_lines)]
-    #[allow(clippy::semicolon_outside_block)]
     fn tick(&self, _caller: &dyn EntityBase, _server: &Server) {
-        // Age & duration handling
-        {
-            let mut age = self
-                .age
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            *age += 1;
-            let duration = *self
-                .duration
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if *age > duration {
-                // Remove old entities
-                self.entity.remove();
-                return;
-            }
-        }
-
-        // Get current age and waiting period
-        let age = *self
-            .age
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let age = self.entity.tick_count.load(Relaxed);
+        let duration = *self.duration.lock().unwrap_or_else(PoisonError::into_inner);
         let wait_time = *self
             .wait_time
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-
-        // When the waiting period ends, notify clients so they render full particles
-        if age == wait_time && wait_time > 0 {
-            self.entity.set_synced_data(
-                crystal_data::tracked_data::area_effect_cloud::WAITING,
-                false,
-            );
-        }
-
-        if age < wait_time {
-            // Respect waiting/grace period
+            .unwrap_or_else(PoisonError::into_inner);
+        if duration != INFINITE_DURATION && age - wait_time >= duration {
+            self.entity.remove();
             return;
         }
+        if age < wait_time {
+            return;
+        }
+        if age == wait_time {
+            self.entity
+                .set_synced_data(area_effect_cloud::WAITING, false);
+        }
 
-        // Update radius
-        {
-            let mut radius = self
-                .radius
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let delta = *self
-                .radius_on_tick
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            *radius = (*radius + delta).min(Self::MAX_RADIUS);
-            let current_radius = *radius;
-            if current_radius < Self::MINIMAL_RADIUS {
+        let mut radius = *self.radius.lock().unwrap_or_else(PoisonError::into_inner);
+        let delta = *self
+            .radius_on_tick
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if delta != 0.0 {
+            radius += delta;
+            if radius < Self::MINIMAL_RADIUS {
                 self.entity.remove();
                 return;
             }
-
-            // Send new radius
-            drop(radius);
-            self.entity.set_synced_data(
-                crystal_data::tracked_data::area_effect_cloud::RADIUS,
-                current_radius,
-            );
+            self.set_radius(radius);
         }
-
-        // Tick down reapplication map
-        {
-            let mut map = self
-                .reapplication_map
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            map.retain(|_, v| {
-                *v -= 1;
-                *v > 0
-            });
+        if age % Self::TIME_BETWEEN_APPLICATIONS == 0 {
+            self.apply_effects(age, radius);
         }
+    }
 
-        // Apply effects to nearby entities if eligible
-        let pos = self.entity.pos.load();
-        let r = *self
-            .radius
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) as f64;
-        let min = Vector3::new(pos.x - r, pos.y - r, pos.z - r);
-        let max = Vector3::new(pos.x + r, pos.y + r, pos.z + r);
-        let aabb = BoundingBox::new(min, max);
-        let world = self.entity.world.load();
-
-        let mut candidates = world.get_entities_at_box(&aabb);
-        let players = world.get_players_at_box(&aabb);
-        for p in players {
-            candidates.push(p as Arc<dyn EntityBase>);
-        }
-
-        for cand in candidates {
-            let cand_clone = cand.clone();
-
-            // Skip self and other `AreaEffectCloud` entities
-            if cand_clone.get_entity().entity_id == self.get_entity().entity_id {
-                continue;
-            }
-            if *cand_clone.get_entity().entity_type
-                == crystal_data::entity::EntityType::AREA_EFFECT_CLOUD
-                || *cand_clone.get_entity().entity_type
-                    == crystal_data::entity::EntityType::ENDER_DRAGON
-                || !cand_clone.get_entity().is_alive()
-                || cand_clone.is_spectator()
-            {
-                continue;
-            }
-
-            // Determine candidate id early
-            let ent_id = cand_clone.get_entity().entity_id;
-
-            {
-                let map = self
-                    .reapplication_map
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                if map.contains_key(&ent_id) {
-                    continue;
-                }
-            }
-
-            let radius_f = *self
-                .radius
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                as f64;
-            let pos_e = cand_clone.get_entity().pos.load();
-            let dx = pos_e.x - pos.x;
-            let dy = pos_e.y - pos.y;
-            let dz = pos_e.z - pos.z;
-            let dist = (dx * dx + dy * dy + dz * dz).sqrt();
-            if dist > radius_f {
-                continue;
-            }
-
-            let scale = 1.0f32 - (dist as f32 / radius_f as f32);
-
-            // Decide whether this contact will actually apply an effect
-            let effs_clone = self
-                .effects
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .clone();
-            let mut will_apply = false;
-
-            // Only living entities can receive effects
-            if let Some(living_ref) = cand_clone.get_living_entity() {
-                for (eff, _, _, _, _, _) in &effs_clone {
-                    // Instant effects always apply
-                    let is_instant = eff.id
-                        == crystal_data::effect::StatusEffect::INSTANT_DAMAGE.id
-                        || eff.id == crystal_data::effect::StatusEffect::INSTANT_HEALTH.id;
-                    if is_instant {
-                        will_apply = true;
-                        break;
-                    }
-
-                    // Only apply if entity does not already have that effect
-                    if !living_ref.has_effect(eff) {
-                        will_apply = true;
-                        break;
-                    }
-                }
-            }
-
-            // If nothing would be applied, skip
-            if !will_apply {
-                continue;
-            }
-
-            // Apply scaled effects
-            if let Some(living) = cand_clone.get_living_entity() {
-                let owner = self.owner.get(&world);
-                crate::item::potion::PotionContents::apply_effects_to(
-                    living,
-                    effs_clone,
-                    scale,
-                    crate::item::potion::PotionApplicationSource::AreaEffectCloud,
-                    Some(crate::entity::living::EffectSource {
-                        direct: self,
-                        owner: owner.as_deref(),
-                    }),
-                    Some(self),
-                );
-            }
-
-            // Set reapplication delay for this entity
-            let delay = *self
-                .reapplication_delay
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            self.reapplication_map
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .insert(ent_id, delay);
-
-            // Apply radius-on-use (shrink)
-            let radius_on_use = *self
-                .radius_on_use
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if radius_on_use != 0.0 {
-                let mut radius_lock = self
-                    .radius
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                *radius_lock += radius_on_use;
-                let current_radius = *radius_lock;
-                if current_radius < 0.5 {
-                    drop(radius_lock);
-                    self.entity.remove();
-                    return;
-                }
-                drop(radius_lock);
-
-                // Send updated radius to clients
-                self.entity.set_synced_data(
-                    crystal_data::tracked_data::area_effect_cloud::RADIUS,
-                    current_radius,
-                );
-            }
-
-            // Apply duration-on-use (shorten lifespan)
-            let duration_on_use = *self
-                .duration_on_use
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if duration_on_use != 0 {
-                let mut duration_lock = self
-                    .duration
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                if *duration_lock != -1 {
-                    *duration_lock += duration_on_use;
-                    if *duration_lock <= 0 {
-                        drop(duration_lock);
-                        self.entity.remove();
-                        return;
-                    }
-                }
-            }
-        }
+    fn get_owner_entity(&self) -> Option<Arc<dyn EntityBase>> {
+        self.owner.get(&self.entity.world.load())
     }
 
     fn get_entity(&self) -> &Entity {

@@ -245,13 +245,6 @@ impl ItemBehaviour for LingeringPotionItem {
 
         let position = player.position();
         let world = player.world();
-        world.play_sound_fine(
-            Sound::EntityLingeringPotionThrow,
-            SoundCategory::Neutral,
-            &position,
-            THROW_SOUND_VOLUME,
-            0.4 / (rng().random::<f32>() * 0.4 + 0.8),
-        );
         let entity = Entity::new(world.clone(), position, &EntityType::LINGERING_POTION);
         let ling = LingeringPotionEntity::new_shot(entity, player.get_entity());
         ling.set_item_stack(stack.copy_with_count(1));
@@ -259,7 +252,16 @@ impl ItemBehaviour for LingeringPotionItem {
         ling.thrown
             .shoot_from_rotation(player.get_entity(), pitch, yaw, ROLL, POWER, DIVERGENCE);
 
-        world.spawn_entity(Arc::new(ling));
+        let ling = Arc::new(ling);
+        if !world.spawn_entity(ling.clone()) {
+            return;
+        }
+        crate::entity::projectile::apply_on_projectile_spawned(
+            ling.get_entity(),
+            &stack,
+            None,
+            None,
+        );
 
         let item_id = stack.item.id;
         stack.decrement_unless_creative(player.gamemode.load(), 1);
@@ -270,6 +272,13 @@ impl ItemBehaviour for LingeringPotionItem {
                 .set_stack_in_hand(crystal_util::Hand::Left, stack),
         }
         player.increment_stat(StatisticCategory::Used, i32::from(item_id), 1);
+        world.play_sound_fine(
+            Sound::EntityLingeringPotionThrow,
+            SoundCategory::Neutral,
+            &position,
+            THROW_SOUND_VOLUME,
+            0.4 / (rng().random::<f32>() * 0.4 + 0.8),
+        );
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
