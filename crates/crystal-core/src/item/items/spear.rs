@@ -108,6 +108,13 @@ impl ItemBehaviour for SpearItem {
                 hit_count += 1;
             }
         }
+        // Vanilla `PiercingWeapon.attack`: lunge once per jab, hit or miss.
+        crate::enchantment::EnchantmentHelper::on_post_piercing_attack(
+            player,
+            stack,
+            &EquipmentSlot::MAIN_HAND,
+            DamageType::SPEAR,
+        );
         let hit_something = hit_count > 0;
         if hit_something {
             player.trigger_advancement(

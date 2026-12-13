@@ -909,6 +909,28 @@ async fn entity_properties_evaluates_flags_distance_and_type_specific() {
 
     cube.slime.set_size(1, false);
     assert!(generate_dynamic_loot_with_context(&table_size, 0, &params_cube).is_empty());
+
+    // Test flags used by Lunge requirements: is_in_water / is_fall_flying (sheep: both false)
+    for (flag, json) in [
+        (
+            "is_in_water:false",
+            r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","conditions":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"flags":{"is_in_water":false}}}]}]}]}"#,
+        ),
+        (
+            "is_fall_flying:false",
+            r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","conditions":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"flags":{"is_fall_flying":false}}}]}]}]}"#,
+        ),
+    ] {
+        let table = parse_loot_table(json).unwrap();
+        assert_eq!(
+            generate_dynamic_loot_with_context(&table, 0, &params_sheep).len(),
+            1,
+            "{flag} should match a grounded sheep out of water"
+        );
+    }
+    let wet_json = r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","conditions":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"flags":{"is_in_water":true}}}]}]}]}"#;
+    let table_wet = parse_loot_table(wet_json).unwrap();
+    assert!(generate_dynamic_loot_with_context(&table_wet, 0, &params_sheep).is_empty());
 }
 
 #[test]

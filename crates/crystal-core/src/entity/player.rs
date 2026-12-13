@@ -1813,6 +1813,13 @@ impl Player {
                 SoundCategory::Players,
                 &self.living_entity.entity.pos.load(),
             );
+            // Vanilla lunge is outside the wasHurt block: it fires even when damage failed.
+            crate::enchantment::EnchantmentHelper::on_post_piercing_attack(
+                self,
+                &item_stack,
+                &crystal_data::data_component_impl::EquipmentSlot::MAIN_HAND,
+                damage_type,
+            );
             return;
         }
 
@@ -1849,6 +1856,14 @@ impl Player {
             self,
             victim.as_ref(),
             &item_stack,
+            damage_type,
+        );
+
+        // Vanilla post-piercing effects (e.g. Lunge) run at the end of a normal attack.
+        crate::enchantment::EnchantmentHelper::on_post_piercing_attack(
+            self,
+            &item_stack,
+            &crystal_data::data_component_impl::EquipmentSlot::MAIN_HAND,
             damage_type,
         );
 

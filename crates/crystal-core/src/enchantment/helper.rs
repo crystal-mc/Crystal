@@ -130,6 +130,52 @@ impl EnchantmentHelper {
         );
     }
 
+    /// Applies the post-piercing-attack enchantment effects of the attacker's weapon
+    /// (e.g. Lunge), mirroring vanilla `doPostPiercingAttackEffectsWithItemSource`:
+    /// `this` is the attacker and the impulse/effects apply to the attacker.
+    pub fn on_post_piercing_attack(
+        attacker: &dyn EntityBase,
+        weapon: &ItemStack,
+        slot: &EquipmentSlot,
+        damage_type: DamageType,
+    ) {
+        let world = attacker.get_entity().world.load_full();
+        let attacker_entity = attacker.get_entity();
+        let params = LootContextParameters {
+            world: Some(world.as_ref()),
+            this_entity: Some(attacker),
+            killer_entity: Some(attacker),
+            direct_killer_entity: Some(attacker),
+            position: Some(attacker_entity.pos.load()),
+            damage_type: Some(damage_type),
+            ..Default::default()
+        };
+        let owner = world.get_player_by_id(attacker_entity.entity_id);
+        Self::run_iteration_on_item(weapon, |enchantment, level| {
+            if !enchantment
+                .slots
+                .iter()
+                .any(|group| attribute_modifier_slot_matches(group, slot))
+            {
+                return;
+            }
+            for targeted_effect in enchantment.get_post_piercing_attack_effects() {
+                if !Self::requirements_match(targeted_effect.requirements, &params, level) {
+                    continue;
+                }
+                Self::apply_post_attack_effect(
+                    &world,
+                    level,
+                    &targeted_effect.effect,
+                    owner.as_ref(),
+                    attacker_entity,
+                    attacker,
+                    slot,
+                );
+            }
+        });
+    }
+
     fn equipped_stacks(
         living: &LivingEntity,
         player: Option<&Player>,

@@ -339,8 +339,18 @@ fn parse_entity_effect(val: &serde_json::Value) -> TokenStream {
                 }
             }
             "minecraft:play_sound" => {
-                let sound = obj.get("sound").and_then(|s| s.as_str()).unwrap_or("");
-                quote! { EnchantmentEntityEffect::PlaySound { sound: #sound } }
+                let sound_token = match obj.get("sound") {
+                    Some(serde_json::Value::Array(arr)) => {
+                        let sounds: Vec<&str> = arr.iter().filter_map(|v| v.as_str()).collect();
+                        quote! { &[#(#sounds),*] }
+                    }
+                    Some(v) => {
+                        let sound = v.as_str().unwrap_or("");
+                        quote! { &[#sound] }
+                    }
+                    None => quote! { &[] },
+                };
+                quote! { EnchantmentEntityEffect::PlaySound { sound: #sound_token } }
             }
             "minecraft:replace_block" => {
                 let offset_x = obj
@@ -1107,6 +1117,10 @@ pub fn build() -> TokenStream {
             effects_map.get("minecraft:post_attack"),
             &mut requirements_generator,
         );
+        let post_piercing_attack = parse_targeted_conditional_entity_effects(
+            effects_map.get("minecraft:post_piercing_attack"),
+            &mut requirements_generator,
+        );
         let projectile_count =
             parse_conditional_value_effects(effects_map.get("minecraft:projectile_count"));
         let projectile_spread =
@@ -1155,6 +1169,7 @@ pub fn build() -> TokenStream {
             EnchantmentEffects {
                 projectile_spawned: #projectile_spawned,
                 post_attack: #post_attack,
+                post_piercing_attack: #post_piercing_attack,
                 projectile_count: #projectile_count,
                 projectile_spread: #projectile_spread,
                 projectile_piercing: #projectile_piercing,
@@ -1387,7 +1402,7 @@ pub fn build() -> TokenStream {
                 amount: LevelBasedValue,
             },
             PlaySound {
-                sound: &'static str,
+                sound: &'static [&'static str],
             },
             ReplaceBlock {
                 offset_x: i32,
@@ -1617,6 +1632,7 @@ pub fn build() -> TokenStream {
         pub struct EnchantmentEffects {
             pub projectile_spawned: &'static [ConditionalEffect<EnchantmentEntityEffect>],
             pub post_attack: &'static [TargetedConditionalEffect<EnchantmentEntityEffect>],
+            pub post_piercing_attack: &'static [TargetedConditionalEffect<EnchantmentEntityEffect>],
             pub projectile_count: &'static [ConditionalEffect<EnchantmentValueEffect>],
             pub projectile_spread: &'static [ConditionalEffect<EnchantmentValueEffect>],
             pub projectile_piercing: &'static [ConditionalEffect<EnchantmentValueEffect>],
@@ -1898,6 +1914,12 @@ pub fn build() -> TokenStream {
                 &self,
             ) -> &'static [TargetedConditionalEffect<EnchantmentEntityEffect>] {
                 self.effects.post_attack
+            }
+
+            pub fn get_post_piercing_attack_effects(
+                &self,
+            ) -> &'static [TargetedConditionalEffect<EnchantmentEntityEffect>] {
+                self.effects.post_piercing_attack
             }
 
             pub fn modify_damage_against(

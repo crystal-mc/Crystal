@@ -1237,6 +1237,15 @@ impl MobEntity {
                 .store(self.living_entity.entity.tick_count.load(Relaxed), Relaxed);
         }
 
+        // Vanilla `Mob.doHurtTarget`: lunge runs even if the target took no damage.
+        let weapon = self.living_entity.held_item(caller);
+        crate::enchantment::EnchantmentHelper::on_post_piercing_attack(
+            caller,
+            &weapon,
+            &crystal_data::data_component_impl::EquipmentSlot::MAIN_HAND,
+            DamageType::MOB_ATTACK,
+        );
+
         damaged
     }
 

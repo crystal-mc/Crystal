@@ -13,13 +13,13 @@ const CHANNELING_THUNDER_VOLUME: f32 = 5.0;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlaySound {
-    pub sound: &'static str,
+    pub sounds: &'static [&'static str],
 }
 
 impl PlaySound {
     #[must_use]
-    pub const fn new(sound: &'static str) -> Self {
-        Self { sound }
+    pub const fn new(sounds: &'static [&'static str]) -> Self {
+        Self { sounds }
     }
 }
 
@@ -32,7 +32,13 @@ impl EnchantmentEntityEffectExt for PlaySound {
         entity: Option<&Entity>,
         position: Vector3<f64>,
     ) {
-        if let Some(snd) = Sound::from_name(self.sound) {
+        let index = (rand::random::<f32>() * self.sounds.len() as f32) as usize;
+        let sound = self
+            .sounds
+            .get(index.min(self.sounds.len().saturating_sub(1)))
+            .copied()
+            .unwrap_or_default();
+        if let Some(snd) = Sound::from_name(sound) {
             let category = if entity.is_some_and(|e| e.entity_type == &EntityType::PLAYER) {
                 SoundCategory::Players
             } else {

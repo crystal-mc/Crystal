@@ -112,6 +112,8 @@ fn entity_matches(
                                 })
                         }
                         "is_on_ground" => entity.get_entity().on_ground.load(Ordering::Relaxed),
+                        "is_in_water" => entity.get_entity().is_in_water(),
+                        "is_fall_flying" => entity.get_entity().is_fall_flying(),
                         "is_flying" => {
                             entity.get_entity().is_fall_flying()
                                 || entity
@@ -274,12 +276,26 @@ fn match_type_specific(
             let Some(player) = entity.get_player() else {
                 return false;
             };
-            let gm_ok = obj
-                .get("gamemode")
-                .and_then(Value::as_str)
-                .is_none_or(|gm| {
-                    player.gamemode.load().name() == gm.strip_prefix("minecraft:").unwrap_or(gm)
-                });
+            let gm_ok = obj.get("gamemode").is_none_or(|gm| {
+                let actual = player.gamemode.load().name();
+                match gm {
+                    Value::String(gm) => actual == gm.strip_prefix("minecraft:").unwrap_or(gm),
+                    Value::Array(gms) => gms.iter().any(|gm| {
+                        gm.as_str()
+                            .is_some_and(|gm| actual == gm.strip_prefix("minecraft:").unwrap_or(gm))
+                    }),
+                    _ => false,
+                }
+            });
+            let food_ok = obj.get("food").is_none_or(|food| {
+                let level_ok = food
+                    .get("level")
+                    .is_none_or(|lvl| integer_matches(i32::from(player.get_food_level()), lvl));
+                let sat_ok = food
+                    .get("saturation_level")
+                    .is_none_or(|sat| float_matches(f64::from(player.get_food_saturation()), sat));
+                level_ok && sat_ok
+            });
             let lvl_ok = obj.get("level").is_none_or(|lvl| {
                 integer_matches(player.experience_level.load(Ordering::Relaxed), lvl)
             });
@@ -287,7 +303,7 @@ fn match_type_specific(
                 let target = player.get_target_entity(&player.world(), 64.0);
                 target.is_some_and(|t| entity_matches(t.as_ref(), look_pred, params))
             });
-            gm_ok && lvl_ok && look_ok
+            gm_ok && food_ok && lvl_ok && look_ok
         }
         "lightning" => obj
             .get("blocks_set_on_fire")
